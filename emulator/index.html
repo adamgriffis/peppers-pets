@@ -836,35 +836,43 @@ const SIT_SEQ=[0,0,0,1,1,0,0,2,2,0,0,3];
 let AC=null;
 function audioOn(){if(opt.snd!=='on')return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return AC}
 addEventListener('pointerdown',()=>{if(opt.snd==='on')audioOn()});addEventListener('keydown',()=>{if(opt.snd==='on')audioOn()});
-// Crunch: built fresh each time as a sample, the way a real bite sounds. Each bite is a soft, wet
-// low thump (the mouth) under a dense, irregular cluster of tiny cracks (the shell), most of them
-// right at the bite and thinning out after it. A crab gets three chews, a cricket two, a fly one.
-// On the device the same generator can fill a buffer for I2S, or a few variants can be stored.
+// Crunch: built fresh each time as a sample. Each chew is hundreds of tiny, bright cracks (high-passed
+// clicks a fraction of a millisecond long, random size, spread over 150 to 300 ms and thinning out),
+// over a wet layer: noise through a resonant filter that wobbles fast (squelch) plus a few small
+// bubble pops (quick rising chirps). No low thump, so it doesn't read as knocking.
+// A crab gets three chews, a cricket two, a fly one. On the device the generator can fill an I2S buffer.
 function crunchBuf(ac,size){
- const sr=ac.sampleRate,bites=size>.8?3:size>.5?2:1,dur=bites*.2+.15,d=new Float32Array(Math.ceil(sr*dur));
- let tb=0;
+ const sr=ac.sampleRate,R=Math.random,bites=size>.8?3:size>.5?2:1;
+ const lens=[],gaps=[];let tot=.05;for(let b=0;b<bites;b++){lens.push(.15+.15*R()*(.5+size*.5));gaps.push(tot);tot+=lens[b]*.75+.04*R()}
+ const d=new Float32Array(Math.ceil(sr*(tot+.3)));
  for(let b=0;b<bites;b++){
-  const bv=1-b*.22,b0=Math.floor(tb*sr);
-  // body: low-passed noise with a quick, soft envelope
-  let y=0,y2=0;for(let i=0;i<sr*.08&&b0+i<d.length;i++){const tt=i/sr,env=Math.min(1,tt/.004)*Math.exp(-tt/(.014+.01*size));y+=.06*(Math.random()*2-1-y);y2+=.25*(y-y2);d[b0+i]+=y2*9*env*bv*(.6+.4*size)}
-  // shell: many micro-cracks, exponentially clustered after the bite, random size and decay
-  const n=Math.round((18+40*size)*(.7+Math.random()*.6));
-  for(let k=0;k<n;k++){const off=Math.min(.14,-Math.log(1-Math.random()*.999)*(.018+.02*size)),s0=b0+Math.floor(off*sr),
-   a=Math.pow(Math.random(),2.2)*bv*(1-off*4),tau=(.0003+Math.random()*Math.random()*.003)*sr,hp=Math.random()<.5;let p=0;
-   for(let i=0;i<tau*5&&s0+i<d.length;i++){const w=Math.random()*2-1,v=hp?w-p:w*.7;p=w;d[s0+i]+=v*a*Math.exp(-i/tau)}}
-  tb+=.13+Math.random()*.07+.04*size;
+  const L=lens[b],b0=Math.floor(gaps[b]*sr),bv=1-b*.18;
+  // cracks: dense micro-clicks, front-loaded density
+  const n=Math.round((160+260*size)*L/.22*(.8+R()*.4));
+  for(let k=0;k<n;k++){const u=Math.pow(R(),1.6),off=u*L,s0=b0+Math.floor(off*sr),a=Math.pow(R(),3)*bv*(1-u*.7),tau=(.00008+R()*R()*.0005)*sr;let p=0;
+   for(let i=0;i<tau*6&&s0+i<d.length;i++){const w=R()*2-1;d[s0+i]+=(w-p)*a*Math.exp(-i/tau);p=w}}
+  // squelch: resonant band-pass noise with a fast-wobbling centre
+  let y1=0,y2=0;const sl=Math.floor(L*sr),wob=30+R()*30,f0=900+R()*500;
+  for(let i=0;i<sl&&b0+i<d.length;i++){const tt=i/sr,f=f0*(1+.45*Math.sin(TAU*wob*tt+R()*.3)),w2=TAU*f/sr,r=.985,c1=2*r*Math.cos(w2),c2=-r*r,x=R()*2-1,y=x*(1-r)+c1*y1+c2*y2;y2=y1;y1=y;
+   d[b0+i]+=y*.9*bv*Math.sin(Math.PI*tt/L)*(.5+.5*size)}
+  // bubble pops: short rising sine chirps
+  const nb=2+Math.floor(R()*3*size+R()*2);
+  for(let k=0;k<nb;k++){const s0=b0+Math.floor(R()*L*sr),bl=(.004+R()*.008)*sr,fa=1200+R()*1800,a=.12+R()*.15;let ph=0;
+   for(let i=0;i<bl&&s0+i<d.length;i++){const q=i/bl;ph+=TAU*fa*(1+q*.8)/sr;d[s0+i]+=Math.sin(ph)*a*bv*Math.sin(Math.PI*q)}}
  }
+ // gentle high-pass (~350 Hz) to keep the body out
+ let hp=0,px=0;const k0=Math.exp(-TAU*350/sr);for(let i=0;i<d.length;i++){const x=d[i];hp=k0*(hp+x-px);px=x;d[i]=hp}
  let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));
- const buf=ac.createBuffer(1,d.length,sr),out=buf.getChannelData(0),g0=(.45+.25*Math.min(1,size))/(pk||1);
+ const buf=ac.createBuffer(1,d.length,sr),out=buf.getChannelData(0),g0=(.5+.25*Math.min(1,size))/(pk||1);
  for(let i=0;i<d.length;i++)out[i]=d[i]*g0;
  return buf;
 }
 function crunch(size=1,delay=0){
  const ac=audioOn();if(!ac)return;
- const s=ac.createBufferSource(),lp=ac.createBiquadFilter();
- s.buffer=crunchBuf(ac,size);s.playbackRate.value=1.15-size*.25+Math.random()*.12;
- lp.type='lowpass';lp.frequency.value=5200+1800*(1-size);lp.Q.value=.5;
- s.connect(lp);lp.connect(ac.destination);s.start(ac.currentTime+delay);
+ const s=ac.createBufferSource(),lp=ac.createBiquadFilter(),vol=ac.createGain();vol.gain.value=.2; // well under the howl
+ s.buffer=crunchBuf(ac,size);s.playbackRate.value=1.05-size*.1+Math.random()*.1;
+ lp.type='lowpass';lp.frequency.value=9000;lp.Q.value=.5;
+ s.connect(lp);lp.connect(vol);vol.connect(ac.destination);s.start(ac.currentTime+delay);
 }
 function playHowl(){
  const ac=audioOn();if(!ac||ac.state!=='running')return;
