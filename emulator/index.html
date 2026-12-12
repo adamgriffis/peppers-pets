@@ -836,17 +836,35 @@ const SIT_SEQ=[0,0,0,1,1,0,0,2,2,0,0,3];
 let AC=null;
 function audioOn(){if(opt.snd!=='on')return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return AC}
 addEventListener('pointerdown',()=>{if(opt.snd==='on')audioOn()});addEventListener('keydown',()=>{if(opt.snd==='on')audioOn()});
-// Crunch: a few very short bursts of band-passed noise, like a shell or a bug cracking. size scales
-// pitch and length (crab about 1, cricket .6, fly .4). On the device: a short PCM clip through I2S.
-let NOISE=null;
+// Crunch: built fresh each time as a sample, the way a real bite sounds. Each bite is a soft, wet
+// low thump (the mouth) under a dense, irregular cluster of tiny cracks (the shell), most of them
+// right at the bite and thinning out after it. A crab gets three chews, a cricket two, a fly one.
+// On the device the same generator can fill a buffer for I2S, or a few variants can be stored.
+function crunchBuf(ac,size){
+ const sr=ac.sampleRate,bites=size>.8?3:size>.5?2:1,dur=bites*.2+.15,d=new Float32Array(Math.ceil(sr*dur));
+ let tb=0;
+ for(let b=0;b<bites;b++){
+  const bv=1-b*.22,b0=Math.floor(tb*sr);
+  // body: low-passed noise with a quick, soft envelope
+  let y=0,y2=0;for(let i=0;i<sr*.08&&b0+i<d.length;i++){const tt=i/sr,env=Math.min(1,tt/.004)*Math.exp(-tt/(.014+.01*size));y+=.06*(Math.random()*2-1-y);y2+=.25*(y-y2);d[b0+i]+=y2*9*env*bv*(.6+.4*size)}
+  // shell: many micro-cracks, exponentially clustered after the bite, random size and decay
+  const n=Math.round((18+40*size)*(.7+Math.random()*.6));
+  for(let k=0;k<n;k++){const off=Math.min(.14,-Math.log(1-Math.random()*.999)*(.018+.02*size)),s0=b0+Math.floor(off*sr),
+   a=Math.pow(Math.random(),2.2)*bv*(1-off*4),tau=(.0003+Math.random()*Math.random()*.003)*sr,hp=Math.random()<.5;let p=0;
+   for(let i=0;i<tau*5&&s0+i<d.length;i++){const w=Math.random()*2-1,v=hp?w-p:w*.7;p=w;d[s0+i]+=v*a*Math.exp(-i/tau)}}
+  tb+=.13+Math.random()*.07+.04*size;
+ }
+ let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));
+ const buf=ac.createBuffer(1,d.length,sr),out=buf.getChannelData(0),g0=(.45+.25*Math.min(1,size))/(pk||1);
+ for(let i=0;i<d.length;i++)out[i]=d[i]*g0;
+ return buf;
+}
 function crunch(size=1,delay=0){
  const ac=audioOn();if(!ac)return;
- if(!NOISE){NOISE=ac.createBuffer(1,ac.sampleRate*.25,ac.sampleRate);const d=NOISE.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- const t0=ac.currentTime+delay,n=size>.8?5:3;
- for(let i=0;i<n;i++){const s=ac.createBufferSource(),bp=ac.createBiquadFilter(),gn=ac.createGain(),at=t0+i*(.035+Math.random()*.03)*size,len=.025+.03*size;
-  s.buffer=NOISE;bp.type='bandpass';bp.frequency.value=(2600+Math.random()*1800)/(.6+size*.5);bp.Q.value=1.4;
-  gn.gain.setValueAtTime(0,at);gn.gain.linearRampToValueAtTime(.32*Math.min(1,size+.2)*(1-i/(n+1)),at+.004);gn.gain.exponentialRampToValueAtTime(.001,at+len);
-  s.connect(bp);bp.connect(gn);gn.connect(ac.destination);s.start(at,Math.random()*.2,len+.02)}
+ const s=ac.createBufferSource(),lp=ac.createBiquadFilter();
+ s.buffer=crunchBuf(ac,size);s.playbackRate.value=1.15-size*.25+Math.random()*.12;
+ lp.type='lowpass';lp.frequency.value=5200+1800*(1-size);lp.Q.value=.5;
+ s.connect(lp);lp.connect(ac.destination);s.start(ac.currentTime+delay);
 }
 function playHowl(){
  const ac=audioOn();if(!ac||ac.state!=='running')return;
