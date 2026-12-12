@@ -836,43 +836,21 @@ const SIT_SEQ=[0,0,0,1,1,0,0,2,2,0,0,3];
 let AC=null;
 function audioOn(){if(opt.snd!=='on')return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){AC=null}return AC}
 addEventListener('pointerdown',()=>{if(opt.snd==='on')audioOn()});addEventListener('keydown',()=>{if(opt.snd==='on')audioOn()});
-// Crunch: built fresh each time as a sample. Each chew is hundreds of tiny, bright cracks (high-passed
-// clicks a fraction of a millisecond long, random size, spread over 150 to 300 ms and thinning out),
-// over a wet layer: noise through a resonant filter that wobbles fast (squelch) plus a few small
-// bubble pops (quick rising chirps). No low thump, so it doesn't read as knocking.
-// A crab gets three chews, a cricket two, a fly one. On the device the generator can fill an I2S buffer.
-function crunchBuf(ac,size){
- const sr=ac.sampleRate,R=Math.random,bites=size>.8?3:size>.5?2:1;
- const lens=[],gaps=[];let tot=.05;for(let b=0;b<bites;b++){lens.push(.15+.15*R()*(.5+size*.5));gaps.push(tot);tot+=lens[b]*.75+.04*R()}
- const d=new Float32Array(Math.ceil(sr*(tot+.3)));
- for(let b=0;b<bites;b++){
-  const L=lens[b],b0=Math.floor(gaps[b]*sr),bv=1-b*.18;
-  // cracks: dense micro-clicks, front-loaded density
-  const n=Math.round((160+260*size)*L/.22*(.8+R()*.4));
-  for(let k=0;k<n;k++){const u=Math.pow(R(),1.6),off=u*L,s0=b0+Math.floor(off*sr),a=Math.pow(R(),3)*bv*(1-u*.7),tau=(.00008+R()*R()*.0005)*sr;let p=0;
-   for(let i=0;i<tau*6&&s0+i<d.length;i++){const w=R()*2-1;d[s0+i]+=(w-p)*a*Math.exp(-i/tau);p=w}}
-  // squelch: resonant band-pass noise with a fast-wobbling centre
-  let y1=0,y2=0;const sl=Math.floor(L*sr),wob=30+R()*30,f0=900+R()*500;
-  for(let i=0;i<sl&&b0+i<d.length;i++){const tt=i/sr,f=f0*(1+.45*Math.sin(TAU*wob*tt+R()*.3)),w2=TAU*f/sr,r=.985,c1=2*r*Math.cos(w2),c2=-r*r,x=R()*2-1,y=x*(1-r)+c1*y1+c2*y2;y2=y1;y1=y;
-   d[b0+i]+=y*.9*bv*Math.sin(Math.PI*tt/L)*(.5+.5*size)}
-  // bubble pops: short rising sine chirps
-  const nb=2+Math.floor(R()*3*size+R()*2);
-  for(let k=0;k<nb;k++){const s0=b0+Math.floor(R()*L*sr),bl=(.004+R()*.008)*sr,fa=1200+R()*1800,a=.12+R()*.15;let ph=0;
-   for(let i=0;i<bl&&s0+i<d.length;i++){const q=i/bl;ph+=TAU*fa*(1+q*.8)/sr;d[s0+i]+=Math.sin(ph)*a*bv*Math.sin(Math.PI*q)}}
- }
- // gentle high-pass (~350 Hz) to keep the body out
- let hp=0,px=0;const k0=Math.exp(-TAU*350/sr);for(let i=0;i<d.length;i++){const x=d[i];hp=k0*(hp+x-px);px=x;d[i]=hp}
- let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));
- const buf=ac.createBuffer(1,d.length,sr),out=buf.getChannelData(0),g0=(.5+.25*Math.min(1,size))/(pk||1);
- for(let i=0;i<d.length;i++)out[i]=d[i]*g0;
- return buf;
-}
+// Crunch: one real bite, the first crunch of "Eating Chips" by BrendanSound12 on Freesound
+// (freesound.org/s/445134, CC0, no attribution required), trimmed to 0.53 s, mono 22 kHz MP3, about 4 KB.
+// Each play varies pitch (a crab is lower and bigger, a fly higher and smaller) and level a little.
+// Kept at about a fifth of the howl's loudness. On the device: the same clip as PCM through I2S.
+const CRUNCH_SRC='data:audio/mpeg;base64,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TSLRwSSFJpMTHTC8U+iVzDeLRpIgSoigIh9HamSjY1VaTjz1R2m7iVonXWhTzqKZiicLaVbZQSlz12UrOc6aaSov6r4ie5qOd1v2//NgxIMna4aMy49YAF/FTc061KJFD0Pyjk3quiId6NQ1iKAZGO/vRU3bJFarXabYiSBWKhGGLZm9ubZxRsnhqMKW36BxjRM715KMYiXW4sWHA6Eq4insPhUkTBd+Xn7dEUoaQYIwmBb/1H0j37uLCGWJhODYORYPrqt5Y3qXdeBkxCSHJCWOHDxEEUWNWKdR6DUcICz1uefuX7eE//NixHQlQ4K2X4lAAK0//hiWbUkYXx/0k/dcyZ/3PX///5Zh4saDR9wp4bnDKbymo5JHHI2QCBFNH9MUGWs2brqxis7bFYp08cpqfaDBPHY1S3xj8OhjzqMOuFT8Hs6i655plHyQZcy1vDY3N+VSfaPzaNNn/21R84kcYeKy9jYmkm6U3PLeIUPfh4eieTLDAfCEBLJw5HY344ckk//zYsRvKZOisb2PWAHNW8Vz8Vzf/vWfReOxUmk+CfDVieh/Ladyj9ubTOqfPx/P8RfkcdkrG59dCqfrmMpxkx3Yv/N/VVK+gAARQBoiI2IquWLXjY0jEgSC0xL++MZYJMKoQ46E5bce1hhxIoYUWj/t9+yhHGAWWBy60agAdHQ4e5UjkBwGCDjOArLvD/1jk1hGX/2l5///5lIeZMv/82DEWB+DDoj7yRgAFCw0FiWX8qGZrRZUvQ2hoOJYSFB55Ixicf2pyM0DOoHAeDqHxpEYApxQABAgrCN67aN2latPHNAFFsxuta8qoVBJlVAhUtUKntVoDB1Cxy8vqzjf8oU1QCAlVsMBA0ZjX/jalAQo1grAcJA0jTdFXS08e62e8KDEnRETCR6PJZ47LAUsIg8Ir2dv8fonQCH/82LEaRvBsmm8WwYUkNCYOrGIIGQECOlaooON1oxRdahMx+tCHQxhqERxMhMIVzif+Ycwk/kLYS00sixYSUuQZGrwluU//ef2JS5GCVHEh4CPLBWCowGjwif+odWAi14VcWasswBHlnSLUCKIpVywF7p6twSdDsFjwKhoRHREeWG7TxYBqZAKCwPigTixMhWLHUl1JwnAjA0IJGZG//NixIocQa4oUnhMuAa/+RH///mRkZl/2TKGBggQNHJlls+tQQMKCBo5GvKysoIGCBA0cmWWzZWCggYUEHCCxIpaKh3/TKiJV07///+0X///aKq/uv/+lpoqHJaarrN0XWK01XWVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zYsSpHFJhQBRIRr1VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+let CRUNCH=null,crunchLoading=false;
 function crunch(size=1,delay=0){
  const ac=audioOn();if(!ac)return;
- const s=ac.createBufferSource(),lp=ac.createBiquadFilter(),vol=ac.createGain();vol.gain.value=.2; // well under the howl
- s.buffer=crunchBuf(ac,size);s.playbackRate.value=1.05-size*.1+Math.random()*.1;
- lp.type='lowpass';lp.frequency.value=9000;lp.Q.value=.5;
- s.connect(lp);lp.connect(vol);vol.connect(ac.destination);s.start(ac.currentTime+delay);
+ const play=()=>{const s=ac.createBufferSource(),vol=ac.createGain();s.buffer=CRUNCH;
+  s.playbackRate.value=(1.25-size*.4)*(.94+Math.random()*.12);vol.gain.value=.2*(.6+.4*Math.min(1,size))*(.85+Math.random()*.3);
+  s.connect(vol);vol.connect(ac.destination);s.start(ac.currentTime+delay)};
+ if(CRUNCH)return play();
+ if(crunchLoading)return;crunchLoading=true;
+ const bin=atob(CRUNCH_SRC.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+ ac.decodeAudioData(u8.buffer).then(buf=>{CRUNCH=buf;play()}).catch(()=>{}).finally(()=>crunchLoading=false);
 }
 function playHowl(){
  const ac=audioOn();if(!ac||ac.state!=='running')return;
