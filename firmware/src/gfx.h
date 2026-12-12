@@ -38,6 +38,8 @@ struct Gfx {
   void drawLine(float a, float b, float c2, float d, uint16_t c);
   void fillArc(float x, float y, float r0, float r1, float a0, float a1, uint16_t c);
   void fillPolygon(const Poly& p, uint16_t c);
+  // translucent rectangle, blended into the buffer
+  void fillRectA(float x, float y, float w, float h, uint16_t c, float a);
   // translucent circle, blended into the buffer
   void fillCircleA(float x, float y, float r, uint16_t c, float a);
   // a full-height RGB565 backdrop of width iw, drawn at x, with opacity a

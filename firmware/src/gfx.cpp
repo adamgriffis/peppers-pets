@@ -86,6 +86,19 @@ void Gfx::fillPolygon(const Poly& p, uint16_t c) {
   }
 }
 
+void Gfx::fillRectA(float x, float y, float w, float h, uint16_t c, float a) {
+  n++;
+  if (a <= 0.004f) return;
+  if (a > 1) a = 1;
+  uint16_t col = C(c);
+  uint16_t* buf = (uint16_t*)s->getBuffer();
+  int xa = max(0, R(x)), xb = min(SCR_W, R(x) + R(w)), ya = max(0, R(y)), yb = min(SCR_H, R(y) + R(h));
+  for (int py = ya; py < yb; py++) {
+    uint16_t* d = buf + py * SCR_W + xa;
+    for (int px = xa; px < xb; px++, d++) *d = sw(blend565(sw(*d), col, a));
+  }
+}
+
 void Gfx::fillCircleA(float x, float y, float r, uint16_t c, float a) {
   n++;
   if (a <= 0.004f) return;

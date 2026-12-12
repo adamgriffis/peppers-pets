@@ -180,6 +180,6 @@ vercel deploy --prod
 
 ## Not done yet
 
-- **Sound.** The board has a speaker amplifier (ES8311 codec). The wolf's howl is silent on the device for now.
+- **Sound.** The board has a speaker amplifier (ES8311 codec). The wolf's howl and the crunch when Pip or Spike eats are silent on the device for now.
 - **Time away.** The board has no clock, so stats do not change while it is off. They continue from the last save.
 - **Custom wolf sheet.** The emulator's "My sheet" option is not on the device. Put a new sheet in the emulator and run the art script instead.

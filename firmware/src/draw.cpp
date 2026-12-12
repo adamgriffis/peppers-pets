@@ -287,7 +287,7 @@ static void drawPaintedForest() {
   nightK += ((lights ? 0 : 1) - nightK) * min(1.f, dt * 1.5f);
   float bx = -20 - camX();
   if (holo) {
-    g.pushBG(art.forestHolo, 360, bx);
+    g.pushBG(art.forestHolo, 360, bx, 1 - .5f * nightK);
     if (nightK > .05f) {
       float mx = 236 - camX() * .4f;
       g.fillCircleA(mx, 34, 15, rgb(200, 215, 255), .18f * nightK); g.fillCircleA(mx, 34, 11, rgb(250, 248, 226), .95f * nightK);
@@ -295,7 +295,7 @@ static void drawPaintedForest() {
     }
   } else {
     if (nightK < .999f) g.pushBG(art.forestDay, 360, bx);
-    if (nightK > .001f) g.pushBG(art.forestNight, 360, bx, nightK);
+    if (nightK > .001f) { g.pushBG(art.forestNight, 360, bx, nightK); g.fillRectA(0, 0, W, H, rgb(4, 6, 22), .5f * nightK); }  // deepen the night
   }
   if (nightK > .05f) for (auto& p : flies) {
     p.vx += rnd(-.03f, .03f); p.vy += rnd(-.03f, .03f); p.vx *= .97f; p.vy *= .97f; p.x += p.vx; p.y += p.vy;
