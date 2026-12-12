@@ -1,0 +1,49 @@
+// Board and behaviour settings. Change these, then build and flash again.
+#pragma once
+
+// ---- Display: ILI9341V on 4-wire SPI (LCDWIKI ES3C28P pinout) ----
+#define PIN_LCD_SCLK 12
+#define PIN_LCD_MOSI 11
+#define PIN_LCD_MISO 13
+#define PIN_LCD_DC   46
+#define PIN_LCD_CS   10
+#define PIN_LCD_BL   45   // backlight, active high, PWM
+// SPI write clock. 40 MHz is safe. 80 MHz roughly halves the time to push a frame;
+// try it if the picture stays clean.
+#define LCD_SPI_HZ   40000000
+// IPS panels usually need colour inversion. If black shows as white, flip this
+// (or send 'i' over serial to test it live; the choice is saved).
+#define LCD_INVERT_DEFAULT true
+// If red and blue look swapped, flip this.
+#define LCD_RGB_ORDER false
+// Landscape rotation. 1 or 3 (the other way up). The mirror setting adds 4.
+#define LCD_ROTATION 1
+#define LCD_BRIGHTNESS 255
+
+// ---- Touch: FT6336G on I2C (used on the bench; it does not work inside the cube) ----
+#define TOUCH_ENABLED 1
+#define PIN_TP_SDA 16
+#define PIN_TP_SCL 15
+#define PIN_TP_INT 17
+#define PIN_TP_RST 18
+
+// ---- Buttons: 12 mm tactile switches from the GPIO to GND (internal pull-ups) ----
+#define PIN_BTN_FEED 2    // expansion connector
+#define PIN_BTN_PLAY 3    // expansion connector
+#define PIN_BTN_PET  14   // expansion connector
+#define PIN_BTN_BOOT 0    // the BOOT button on the board
+#define LONG_PRESS_MS 800
+
+// ---- Defaults (all of these can be changed at run time and are saved) ----
+#define DEFAULT_PET 0           // 0 octopus, 1 wolf, 2 bearded dragon
+#define DEFAULT_MIRROR true     // the 45 degree reflector flips the picture
+#define DEFAULT_HOLO true       // hologram art (bright on black) instead of full backdrops
+#define DEFAULT_HUD true        // meters in the top left corner
+#define DEFAULT_CAPTION true    // short messages along the bottom edge
+#define DEFAULT_TIME_SCALE 1    // pet time: 1 = real time; 10 or 60 for testing
+
+#define PET_NAME_OCTOPUS "Pip"
+#define PET_NAME_WOLF    "Ash"
+#define PET_NAME_DRAGON  "Spike"
+
+#define TARGET_FPS 30
