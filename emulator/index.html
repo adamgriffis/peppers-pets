@@ -267,7 +267,7 @@ const weeds=[{x:22,ph:0,n:13},{x:38,ph:1.7,n:9},{x:300,ph:3.1,n:11}];
 const pebbles=[[60,234,6,3],[74,236,4,2],[120,235,7,3],[180,236,5,2],[205,234,4,2],[232,236,6,3]];
 const tufts=[96,112,150,171,198,226,240,262];
 
-let msgT=0;
+let msgT=0,loveT=90;
 const say=s=>{$('msg').textContent=s;msgT=3.5};
 const nm=()=>S.name||(wolf()?'Your wolf':'Your octopus');
 function moodLine(){
@@ -297,7 +297,7 @@ function play(){
  if(S.energy<12){say(`${nm()} is too tired to play.`);return}
  if(isDragon()){toys.length=0;const l=Math.random()<.5;toys.push({fly:1,x:l?-6:326,y:rnd(60,120),vx:0,vy:0,r:3,ph:rnd(0,TAU),life:16})}
  else if(wolf()){toys.length=0;const l=O.x>160;toys.push({ball:1,x:l?24:296,y:110,vx:l?2.6:-2.6,vy:-3,r:4,ph:0})}
- else for(let i=0;i<4;i++)toys.push({x:rnd(40,280),y:rnd(50,170),r:rnd(5,8),ph:rnd(0,TAU)});
+ else{spawnCrab(true);return} // Play sends Pip a crab to hunt (crabs no longer wander in on their own)
  say(tx('toy'));
 }
 function setLights(on){
@@ -421,7 +421,12 @@ function octoAI(dt,f){
  // jet propulsion: thrust comes in pulses
  const dx=O.tx-O.x,dy=O.ty-O.y,d=Math.hypot(dx,dy)||1,mv=d>5&&O.mode!=='eat';
  O.pulse+=dt*(mv?(O.mode==='startled'||O.mode==='pounce'?11:O.mode==='stalk'?3.5:7.5):2.2);
- if(mv){const th=Math.max(0,Math.sin(O.pulse))**2*({startled:1.9,pounce:2,stalk:.5,hunt:.85,play:.8}[O.mode]||.55);O.vx+=dx/d*th*f;O.vy+=dy/d*th*f}
+ // before swimming down Pip turns over so the mantle leads (a real octopus jets mantle-first),
+ // and turns back upright once he stops or heads up again
+ const down=mv&&dy/d>.55&&O.mode!=='stalk'&&O.mode!=='pounce'&&O.mode!=='camo'&&!octoBedded();
+ O.rot=O.rot||0;const rotT=down?(O.rot<0||(O.rot===0&&dx<0)?-Math.PI:Math.PI):0;
+ O.rot+=(rotT-O.rot)*Math.min(1,dt*3.2);if(Math.abs(O.rot-rotT)<.01)O.rot=rotT;
+ if(mv&&Math.abs(O.rot-rotT)<.35){const th=Math.max(0,Math.sin(O.pulse))**2*({startled:1.9,pounce:2,stalk:.5,hunt:.85,play:.8}[O.mode]||.55);O.vx+=dx/d*th*f;O.vy+=dy/d*th*f}
  // hiding: pinned to the spot, no drift
  if(O.mode==='camo'&&O.camoK>0){O.vx=O.vy=0;O.x+=(O.spot.x-O.x)*Math.min(1,.08*f);O.y+=(O.spot.y-O.y)*Math.min(1,.08*f)}
  else O.vy+=Math.sin(t*1.6)*.012*f*(O.mode==='sleep'?.3:1);
@@ -432,19 +437,22 @@ function octoAI(dt,f){
  O.sw+=(((Math.hypot(O.vx,O.vy)>.35||mv&&O.mode!=='stalk')&&!octoBedded()&&O.mode!=='pounce'?1:0)-O.sw)*Math.min(1,dt*3);
  if(Math.hypot(O.vx,O.vy)>.25)O.hd=Math.atan2(-O.vy,-O.vx);
  O.lean+=(clamp(O.vx*1.4,-1,1)-O.lean)*.1*f;
- // real octopus colours: reddish brown at rest, deep red when aroused, sandy camouflage
- // when stalking, blanched white when scared, pale while asleep with dreaming flickers
- let tc=[168,74,50];O.mot=.6;
- if(octoBedded()){tc=mix([196,182,170],[170,70,48],Math.max(0,Math.sin(t*.6))**10);O.mot=.25}
- else if(O.mode==='startled'){tc=[232,226,218];O.mot=.1}
- else if(O.mode==='stalk'){tc=[156,128,92];O.mot=1}
- else if(O.mode==='pounce'){tc=[120,28,22];O.mot=.3}
- else if(S.full<25){tc=[150,100,84];O.mot=.5}else if(S.happy<30){tc=[128,102,96];O.mot=.4}
- else if(S.happy>75){tc=mix([186,52,38],[172,84,52],(Math.sin(t*.5)+1)/2);O.mot=.75}
+  // Pip drifts slowly through bright colours (a new one every 10 to 16 s, a little faster when
+  // happy) and never turns white; the drab ones are kept for hiding and hunting. Deep red when
+  // pouncing, sandy when stalking, a pale flush when scared, warm and pale while asleep.
+  const PAL=[[214,52,40],[234,122,48],[242,172,64],[238,112,112],[176,60,152],[124,72,186],[70,132,206],[40,170,170],[200,70,60],[226,90,140]];
+  O.palT=(O.palT||0)-dt;if(O.palT<=0){let n;do n=(Math.random()*PAL.length)|0;while(n===O.palI);O.palI=n;O.palT=S.happy>75?rnd(7,11):rnd(10,16)}
+  let tc=PAL[O.palI|0].slice();O.mot=.6;
+  if(octoBedded()){tc=mix([204,150,128],[170,70,48],Math.max(0,Math.sin(t*.6))**10);O.mot=.25}
+  else if(O.mode==='startled'){tc=[240,176,150];O.mot=.1}
+  else if(O.mode==='stalk'){tc=[156,128,92];O.mot=1}
+  else if(O.mode==='pounce'){tc=[120,28,22];O.mot=.3}
+  else if(S.full<25)O.mot=.5;else if(S.happy<30)O.mot=.4;
+  else if(S.happy>75)O.mot=.75;
  if(O.mode==='camo'&&O.spot){const cc=opt.view==='holo'?(O.spot.h||O.spot.c.map(v=>v*.4)):O.spot.c;tc=mix(tc,cc,O.camoK);O.mot=.6+.4*O.camoK}
  if(O.flash>0)tc=mix(tc,[205,60,48],O.flash);
  O.col=mix(O.col,tc,Math.min(1,dt*6));
- O.hist=O.hist||[];O.hist.push([t,O.col.slice()]);while(O.hist.length>2&&t-O.hist[0][0]>1.4)O.hist.shift();
+ O.hist=O.hist||[];O.hist.push([t,O.col.slice()]);while(O.hist.length>2&&t-O.hist[0][0]>1.8)O.hist.shift();
 }
 function eat(fd){
  food.splice(food.indexOf(fd),1);S.full=clamp(S.full+16);S.happy=clamp(S.happy+2);O.mode='eat';O.timer=wolf()?1:.7;
@@ -522,7 +530,6 @@ function step(dt){
    if(p.vy===0){p.vx*=Math.pow(.96,f);if(Math.abs(p.vx)<.05)p.vx=0}}
   else{p.x+=Math.sin(t*.7+p.ph)*.3*f;p.y+=Math.cos(t*.9+p.ph)*.2*f}}
  if(!wolf()&&!(O.mode==='camo'&&O.camoK>.3)){O.bub-=dt;if(O.bub<0){O.bub=O.mode==='sleep'?rnd(3,6):rnd(.8,2.2);bubbles.push({x:O.x-O.lean*10+rnd(-6,6),y:O.y-28,r:rnd(1,2.6),ph:rnd(0,TAU)})}}
- if(!wolf()){crabT-=dt;if(crabT<=0){if(!crab&&lights)spawnCrab(false);crabT=rnd(45,100)}}
  if(crab){const hunted=/stalk|pounce/.test(O.mode),near=hunted&&Math.abs(crab.x-O.x)<50;crab.age+=dt;
   if(crab.pause>0&&!near)crab.pause-=dt;else{crab.x+=crab.dir*(near?.95:crab.spd)*f;crab.ph+=dt*(near?22:14);if(!hunted&&Math.random()<dt*.35)crab.pause=rnd(.3,1.2)}
   if(near)crab.dir=sgn(crab.x-O.x);
@@ -595,7 +602,7 @@ function updArms(dt){
  const sl=octoBedded(),len=NJ*SL,sw=sl?0:O.sw,flare=.75+.55*Math.cos(O.pulse);
  const fd=nearest(food),ty=nearest(toys),grab=O.mode==='pounce'&&crab,wrap=O.crabEat>0;
  ARMS.forEach((A,i)=>{
-  const k=i-3.5,cs=k<0?1:-1,ph=A.ph,bx=O.x+k*2.6,by=O.y+11;
+  const k=i-3.5,cs=k<0?1:-1,ph=A.ph,cr=Math.cos(O.rot||0),sr=Math.sin(O.rot||0),bx=O.x+k*2.6*cr-11*sr,by=O.y+k*2.6*sr+11*cr;
   let ang,dist;
   if(sl||(O.mode==='camo'&&O.camoK>.3)){ang=Math.PI/2-k*.5+cs*.6;dist=len*(.35+(O.mode==='camo'?0:.05)*Math.sin(t*.8+ph))}
   else{
@@ -604,6 +611,7 @@ function updArms(dt){
    dist=len*(.5+.22*Math.sin(t*.67+ph*1.7));
    A.dart-=dt;if(sw<.2&&A.dart<-rnd(1.5,4)){A.dart=.45;A.dx=rnd(-1,1)*12;A.dy=rnd(-1,.6)*12}
   }
+  ang+=O.rot||0; // the arms turn with the body
   let txp=bx+Math.cos(ang)*dist,typ=by+Math.sin(ang)*dist;
   if(A.dart>0&&sw<.2){txp+=A.dx;typ+=A.dy}
   // the two front arms reach for food or toys within range, only while still
@@ -622,17 +630,28 @@ function updArms(dt){
 }
 // colour as it was d seconds ago: a colour change starts at the mantle tip and travels
 // over the head and down each arm, like chromatophores firing in sequence
-function colAt(d){const h=O.hist;if(!h||!h.length)return O.col;for(let n=h.length-1;n>=0;n--)if(t-h[n][0]>=d)return h[n][1];return h[0][1]}
+function colAt(d){const h=O.hist;if(!h||!h.length)return O.col;for(let n=h.length-1;n>=0;n--)if(t-h[n][0]>=d){
+ if(n+1<h.length){const span=h[n+1][0]-h[n][0],k=span>0?(t-d-h[n][0])/span:0;return mix(h[n][1],h[n+1][1],clamp(k,0,1))} // smooth wave front
+ return h[n][1]}return h[0][1]}
+// the colour wave: mantle tip at 0 s, mantle base and head at RIPPLE_HEAD s, then the web and
+// down the arms, reaching the arm tips at RIPPLE_TIP s
+const RIPPLE_HEAD=.45,RIPPLE_TIP=1.5;
+const mantleDelay=u=>clamp((33-u)/34,0,1)*RIPPLE_HEAD;
+// the part of a polygon (in mantle coordinates) with ua <= u <= ub
+function clipU(p,ua,ub){
+ const cut=(q,inside,edge)=>{const o=[];for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],ia=inside(a[0]),ib=inside(b[0]);
+  if(ia)o.push(a);if(ia!==ib){const k=(edge-a[0])/(b[0]-a[0]);o.push([edge,a[1]+(b[1]-a[1])*k])}}return o};
+ return cut(cut(p,u=>u>=ua,ua),u=>u<=ub,ub)}
 function arm(i,back,suck){
  const P=ARMS[i].p,cs=i<4?1:-1;if(!P.length)return;
- const cj=j=>{let a=colAt(.3+j/NJ*.6);if(back)a=mix(a,[30,10,10],.3);return mix(a,mix(a,[214,150,120],.35),j/NJ)};
- g.fillCircle(P[0].x,P[0].y,4,rgbf(cj(0)));
- for(let j=1;j<=NJ;j++){
-  const r=Math.max(1,4.2-j*.21),a=P[j];
-  g.fillCircle(a.x,a.y,r,rgbf(cj(j)));
- }
+ const cj=j=>{let a=colAt(RIPPLE_HEAD+.15+j/NJ*(RIPPLE_TIP-RIPPLE_HEAD-.15));if(back)a=mix(a,[30,10,10],.3);return mix(a,mix(a,[214,150,120],.35),j/NJ)};
+ // smooth taper: one quad per segment with shared joint normals, thick at the base and fine at the tip
+ const rad=j=>.55+3.75*Math.pow(1-j/NJ,1.15),nrm=P.map((_,j)=>{const a=P[Math.max(0,j-1)],b=P[Math.min(NJ,j+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]});
+ g.fillCircle(P[0].x,P[0].y,rad(0),rgbf(cj(0)));
+ for(let j=1;j<=NJ;j++){const r0=rad(j-1),r1=rad(j),a=P[j-1],b=P[j],[n0x,n0y]=nrm[j-1],[n1x,n1y]=nrm[j];
+  g.fillPolygon([[a.x+n0x*r0,a.y+n0y*r0],[b.x+n1x*r1,b.y+n1y*r1],[b.x-n1x*r1,b.y-n1y*r1],[a.x-n0x*r0,a.y-n0y*r0]],rgbf(cj(j)))}
  // two rows of pale suckers along the underside
- if(suck)for(let j=2;j<12;j+=2){const a=P[j],b=P[j-1],dx=(a.x-b.x)/SL,dy=(a.y-b.y)/SL,r=Math.max(1,4.2-j*.21),ox=-dy*cs*r*.75,oy=dx*cs*r*.75;
+ if(suck)for(let j=2;j<12;j+=2){const a=P[j],b=P[j-1],dx=(a.x-b.x)/SL,dy=(a.y-b.y)/SL,r=rad(j),ox=-dy*cs*r*.75,oy=dx*cs*r*.75;
   if(j<8)g.fillCircle(a.x+ox,a.y+oy,1,suck);else g.drawPixel(a.x+ox,a.y+oy,suck);
   if(j<10)g.drawPixel(a.x+ox*.2+dx*1.5,a.y+oy*.2+dy*1.5,suck)}
 }
@@ -678,32 +697,38 @@ const PAP=Array.from({length:12},(_,n)=>({u:6+((n*41)%24),v:(((n*67)%17)-8)*.9})
 const MANTLE=[[-1,-9],[7,-11.5],[16,-12.5],[25,-10.5],[31,-5],[33,1],[30,7],[22,11.5],[12,12],[4,10.5],[-1,8]];
 function drawOcto(){
  const c=O.col,sl=octoBedded(),x=O.x,y=O.y,m=O.mot==null?.6:O.mot;
+ // offsets from the body centre, turned with the body (O.rot: 0 mantle up, +-PI mantle down)
+ const rc=Math.cos(O.rot||0),rs=Math.sin(O.rot||0),RP=(dx,dy)=>[x+dx*rc-dy*rs,y+dx*rs+dy*rc];
  const base=rgbf(c),shade=rgbf(c,.66),deep=rgbf(c,.45),lite=rgbf(mix(c,[236,206,180],.4));
  const blD=rgbf(c,1-.4*m),blL=rgbf(mix(c,[236,206,180],.45*m)),suck=rgbf(mix(c,[240,214,196],.45));
  // the mantle leads when swimming and sags back over the arms at rest
- const hid=O.mode==='camo'?(O.camoK||0):0,still=-Math.PI/2+.25*(1-hid)*Math.sin(t*.5)-O.lean*.3+(O.mode==='camo'&&O.spot?(O.camoK||0)*1.15*(O.spot.x>160?1:-1):0); // flattens against the rock when hiding
+ const hid=O.mode==='camo'?(O.camoK||0):0,still=-Math.PI/2+(O.rot||0)+.25*(1-hid)*Math.sin(t*.5)-O.lean*.3+(O.mode==='camo'&&O.spot?(O.camoK||0)*1.15*(O.spot.x>160?1:-1):0); // flattens against the rock when hiding
  // tilt toward the swim direction, but never more than about 40 degrees off the head's axis
  let df=((O.hd+Math.PI)-still+Math.PI*3)%TAU-Math.PI;df=clamp(df,-.7,.7);O.ma=(O.ma||0)+(df*(O.sw||0)-(O.ma||0))*.15;const ax=still+O.ma;
  const breathe=1+.06*(1-hid*.85)*Math.sin(t*(sl?1.2:2.6)),jet=1-.18*Math.max(0,Math.sin(O.pulse))*(O.sw||0);
- const hx=x,hy=y-3,ca=Math.cos(ax),sa=Math.sin(ax);
+ const[hx,hy]=RP(0,-3),ca=Math.cos(ax),sa=Math.sin(ax);
  const M=(u,v)=>{const uu=u*(1+(1-jet)*.5),vv=v*breathe*jet;return[hx+ca*uu-sa*vv,hy+sa*uu+ca*vv]};
  for(const i of[1,3,5,7])arm(i,1,0);
- const ch=colAt(.28),hb=rgbf(ch),hs=rgbf(ch,.66),hd=rgbf(ch,.45),hl=rgbf(mix(ch,[236,206,180],.4));
+ const ch=colAt(RIPPLE_HEAD),hb=rgbf(ch),hs=rgbf(ch,.66),hd=rgbf(ch,.45),hl=rgbf(mix(ch,[236,206,180],.4));
  // web between the arm bases
- const web=ARMS.map(A=>A.p[4]).filter(Boolean).map(p=>[p.x,p.y]).concat([[x-9,y+4],[x+9,y+4]]).sort((a,b)=>Math.atan2(a[1]-y-9,a[0]-x)-Math.atan2(b[1]-y-9,b[0]-x));
- if(web.length===10)g.fillPolygon(web,rgbf(colAt(.34),.66));
+ const web=ARMS.map(A=>A.p[4]).filter(Boolean).map(p=>[p.x,p.y]).concat([RP(-9,4),RP(9,4)]),wc=RP(0,9);web.sort((a,b)=>Math.atan2(a[1]-wc[1],a[0]-wc[0])-Math.atan2(b[1]-wc[1],b[0]-wc[0]));
+ if(web.length===10)g.fillPolygon(web,rgbf(colAt(RIPPLE_HEAD+.1),.66));
  // mantle: shaded sac with mottling and papillae
- g.fillPolygon(spl(MANTLE).map(([u,v])=>M(u,v)),shade);
- g.fillPolygon(spl(MANTLE.map(([u,v])=>[u*.94+1,v*.82-1.4])).map(([u,v])=>M(u,v)),base);
- for(const b of MOT){const[px,py]=M(b.u,b.v),cb=colAt(.03+(33-b.u)/33*.24);g.fillCircle(px,py,b.r,b.l?rgbf(mix(cb,[236,206,180],.45*m)):rgbf(cb,1-.4*m))}
+  // in bands along its length, each in the colour of a moment ago, so a colour change starts
+  // at the mantle tip and sweeps toward the head
+  const mo=spl(MANTLE),mi=spl(MANTLE.map(([u,v])=>[u*.94+1,v*.82-1.4])),NB=7,U0=-2,U1=34;
+  for(let pass=0;pass<2;pass++)for(let b=0;b<NB;b++){
+   const ua=U0+(U1-U0)*b/NB,ub=U0+(U1-U0)*(b+1)/NB+.6,band=clipU(pass?mi:mo,ua,ub);if(band.length<3)continue;
+   const cb=colAt(mantleDelay((ua+ub)/2));g.fillPolygon(band.map(([u,v])=>M(u,v)),pass?rgbf(cb):rgbf(cb,.66))}
+ for(const b of MOT){const[px,py]=M(b.u,b.v),cb=colAt(mantleDelay(b.u));g.fillCircle(px,py,b.r,b.l?rgbf(mix(cb,[236,206,180],.45*m)):rgbf(cb,1-.4*m))}
  if(O.mode==='stalk'||O.mode==='pounce'){const u=(t*40)%40-4;for(const v of[-8,-3,2,7]){const[px,py]=M(u,v);g.fillCircle(px,py,2.5,deep)}}
  for(const p of PAP){const[px,py]=M(p.u,p.v);g.drawPixel(px,py,lite);g.drawPixel(px,py+1,deep)}
  {const[px,py]=M(18,-6);g.fillEllipse(px,py,2,1,lite)}
  // head with raised eye bumps and the siphon
- g.fillEllipse(x,y+3,11,8,hs);g.fillEllipse(x,y+2,10,6.5,hb);
- const sd=O.lx>=0?1:-1;g.fillEllipse(x+sd*11,y+6,3,2,hd);g.fillEllipse(x+sd*12,y+6,1.5,1,hs);
+ {const[a1,a2]=RP(0,3),[b1,b2]=RP(0,2);g.fillEllipse(a1,a2,11,8,hs);g.fillEllipse(b1,b2,10,6.5,hb)}
+ const sd=O.lx>=0?1:-1;{const[a1,a2]=RP(sd*11,6),[b1,b2]=RP(sd*12,6);g.fillEllipse(a1,a2,3,2,hd);g.fillEllipse(b1,b2,1.5,1,hs)}
  const sc=O.mode==='startled',hungry=S.full<25&&!sl;
- for(const s of[-1,1]){const ex=x+s*8,ey=y-1;
+ for(const s of[-1,1]){const[ex,ey]=RP(s*8,-1);
   g.fillEllipse(ex,ey-1,5.5,5,hb);g.fillEllipse(ex,ey-3,4,2,hl);
   if(sl||O.bl>0){g.drawLine(ex-3,ey,ex+3,ey,hd);continue}
   g.fillEllipse(ex,ey,sc?4.2:3.6,sc?3.6:3,rgb(212,168,72));
@@ -1253,6 +1278,8 @@ function loop(now){
  if(opt.view==='holo')cube.style.transform=`rotateX(-7deg) rotateY(${Math.sin(now/2600)*16}deg)`;
  fc++;ft+=dt;ui+=dt;
  if(msgT>0)msgT-=dt;
+ // every couple of minutes, a note from Adam
+ loveT-=dt;if(loveT<=0){say(opt.pet==='octopus'?'❤️ Adam loves you ❤️':'❤️ Daddy loves you ❤️');msgT=6;loveT=rnd(110,150)}
  if(ui>.25){
   ui=0;
   for(const[k,v]of[['F',S.full],['H',S.happy],['E',S.energy]]){$('b'+k).style.width=v+'%';$('v'+k).textContent=Math.round(v)}
