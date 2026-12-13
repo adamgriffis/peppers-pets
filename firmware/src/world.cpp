@@ -23,7 +23,7 @@ Pool<Bubble, 24> bubbles;
 Pool<Zz, 8> zs;
 Crab crab; bool hasCrab = false;
 CamoSpot camo[6]; int camoN = 0;
-char caption[96] = ""; float msgT = 0;
+char caption[96] = ""; float msgT = 0; bool captionHearts = false;
 static float crabT = 0;
 static uint32_t nextFoodId = 1;
 extern void armsUpdate(float dt);   // draw.cpp
@@ -41,7 +41,7 @@ static void say(const char* fmt, ...) {
   va_list ap; va_start(ap, fmt);
   vsnprintf(caption, sizeof caption, fmt, ap);
   va_end(ap);
-  msgT = 3.5f;
+  msgT = 3.5f; captionHearts = false;
   Serial.println(caption);
 }
 
@@ -522,6 +522,13 @@ void step(float dt) {
   for (int i = ink.n - 1; i >= 0; i--) if (ink[i].l <= 0) ink.erase(i);
   for (int i = zs.n - 1; i >= 0; i--) if (zs[i].l <= 0) zs.erase(i);
   if (msgT > 0) msgT -= dt;
+  // Every couple of minutes, a note from Adam, framed by hearts.
+  static float loveT = 90;
+  loveT -= dt;
+  if (loveT <= 0) {
+    say(kind == OCTO ? "Adam loves you" : "Daddy loves you");
+    captionHearts = true; msgT = 6; loveT = rnd(110, 150);
+  }
 }
 
 void setPet(PetKind k) {

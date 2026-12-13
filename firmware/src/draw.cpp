@@ -580,6 +580,10 @@ static void drawCaption() {
   s->setTextColor(col);
   s->setTextDatum(lgfx::top_center);
   for (int i = 0; i < nl; i++) s->drawString(lines[i], (left + right) / 2, y0 + i * lh);
+  if (captionHearts && nl == 1) {  // a heart on each side of the message
+    float cx = (left + right) / 2, hw = s->textWidth(lines[0]) / 2.f + 10; uint16_t hc = rgbf({255, 90, 130}, k);
+    heart(cx - hw, y0 + 5, hc); heart(cx + hw, y0 + 5, hc);
+  }
 }
 
 void draw() {

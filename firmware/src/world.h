@@ -74,7 +74,7 @@ extern Pool<Bubble, 24> bubbles;
 extern Pool<Zz, 8> zs;
 extern Crab crab; extern bool hasCrab;
 extern CamoSpot camo[6]; extern int camoN;
-extern char caption[96]; extern float msgT;
+extern char caption[96]; extern float msgT; extern bool captionHearts;
 
 static inline bool wolfLike() { return kind != OCTO; }  // any pet that walks on the ground
 static inline bool isWolf() { return kind == WOLF; }
