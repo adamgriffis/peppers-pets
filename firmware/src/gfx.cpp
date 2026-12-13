@@ -50,7 +50,8 @@ void Gfx::fillArc(float x, float y, float r0, float r1, float a0, float a1, uint
 void Gfx::fillPolygon(const Poly& p, uint16_t c) {
   n++;
   if (p.n < 3) return;
-  int vx[Poly::CAP], vy[Poly::CAP];
+  // static: these are 2.5 KB together, too much for the loop task's stack (drawing is single-threaded)
+  static int vx[Poly::CAP], vy[Poly::CAP];
   int y0 = 1 << 30, y1 = -(1 << 30);
   for (int i = 0; i < p.n; i++) {
     vx[i] = R(p.x[i]); vy[i] = R(p.y[i]);
@@ -58,7 +59,7 @@ void Gfx::fillPolygon(const Poly& p, uint16_t c) {
   }
   y0 = max(y0, 0); y1 = min(y1, SCR_H - 1);
   uint16_t col = C(c);
-  float xs[Poly::CAP]; int ws[Poly::CAP];
+  static float xs[Poly::CAP]; static int ws[Poly::CAP];
   for (int y = y0; y <= y1; y++) {
     int m = 0;
     for (int i = 0, j = p.n - 1; i < p.n; j = i++) {

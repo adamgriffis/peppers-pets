@@ -8,8 +8,8 @@
 #define PIN_LCD_DC   46
 #define PIN_LCD_CS   10
 #define PIN_LCD_BL   45   // backlight, active high, PWM
-// SPI write clock. 40 MHz is safe. 80 MHz roughly halves the time to push a frame;
-// try it if the picture stays clean.
+// SPI write clock. 40 MHz is safe. 80 MHz was tried on a real ES3C28P board and the
+// picture shifted around (corrupted data), so keep 40.
 #define LCD_SPI_HZ   40000000
 // IPS panels usually need colour inversion. If black shows as white, flip this
 // (or send 'i' over serial to test it live; the choice is saved).
@@ -26,6 +26,18 @@
 #define PIN_TP_SCL 15
 #define PIN_TP_INT 17
 #define PIN_TP_RST 18
+
+#define TOUCH_I2C_PORT 0  // the ES8311 codec shares this bus
+
+// ---- Audio: ES8311 codec on I2S, FM8002E amp to the speaker connector ----
+#define PIN_AUDIO_EN  1   // amp enable, active low
+#define PIN_I2S_MCLK  4
+#define PIN_I2S_BCLK  5
+#define PIN_I2S_LRCK  7
+#define PIN_I2S_DOUT  8   // ESP32 -> codec. lcdwiki docs disagree (6 or 8); 6 gave silence on a real board
+#define AUDIO_CODEC_VOLUME 0xBF  // ES8311 DAC volume, 0xBF = 0 dB, 0.5 dB per step
+#define AUDIO_CRUNCH_GAIN  0.6f  // software level of the crunch clip
+#define AUDIO_HOWL_GAIN    0.25f  // the howl synth's level (the emulator's 0.16 x this)
 
 // ---- Buttons: 12 mm tactile switches from the GPIO to GND (internal pull-ups) ----
 #define PIN_BTN_FEED 2    // expansion connector

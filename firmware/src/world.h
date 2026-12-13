@@ -47,6 +47,7 @@ struct Pet {
   float flash = 0, joy = 0, restX = 252, lx = 0, ly = 0, bub = 1, zz = 1, dir = 1, walk = 0, jy = 0, jvy = 0, idleT = 0, wag = 0;
   // octopus
   float camoK = 0, camoT = 0, hideLen = 0, nextHide = -1, mot = 0.6f, ma = 0; int spot = -1;
+  float rot = 0;  // octopus body turn: 0 mantle up, +-PI mantle down (flips before swimming down)
   // wolf
   float stillT = 0, dayHowlT = -1; int wrow = 0;
   // dragon
@@ -73,7 +74,7 @@ extern Pool<Bubble, 24> bubbles;
 extern Pool<Zz, 8> zs;
 extern Crab crab; extern bool hasCrab;
 extern CamoSpot camo[6]; extern int camoN;
-extern char caption[96]; extern float msgT;
+extern char caption[96]; extern float msgT; extern bool captionHearts;
 
 static inline bool wolfLike() { return kind != OCTO; }  // any pet that walks on the ground
 static inline bool isWolf() { return kind == WOLF; }

@@ -4,6 +4,7 @@
 #include "config.h"
 #include "gfx.h"
 #include "assets.h"
+#include "audio.h"
 #include <stdarg.h>
 
 PetKind kind = OCTO;
@@ -22,12 +23,12 @@ Pool<Bubble, 24> bubbles;
 Pool<Zz, 8> zs;
 Crab crab; bool hasCrab = false;
 CamoSpot camo[6]; int camoN = 0;
-char caption[96] = ""; float msgT = 0;
+char caption[96] = ""; float msgT = 0; bool captionHearts = false;
 static float crabT = 0;
 static uint32_t nextFoodId = 1;
 extern void armsUpdate(float dt);   // draw.cpp
 extern void wolfMouth(float& mx, float& my);  // draw.cpp
-extern void playHowl();             // main.cpp (no sound yet)
+extern void playHowl();             // audio.cpp
 
 float rnd(float a, float b) { return a + (esp_random() / 4294967296.0f) * (b - a); }
 uint16_t rgbf(Col c, float k) {
@@ -40,7 +41,7 @@ static void say(const char* fmt, ...) {
   va_list ap; va_start(ap, fmt);
   vsnprintf(caption, sizeof caption, fmt, ap);
   va_end(ap);
-  msgT = 3.5f;
+  msgT = 3.5f; captionHearts = false;
   Serial.println(caption);
 }
 
@@ -98,6 +99,7 @@ void actFeed(float x) {
     p->ph = rnd(0, TAU); p->rest = 0; p->id = nextFoodId++;
   }
 }
+static void spawnCrab(bool manual);
 void actPlay() {
   if (O.mode == M_SLEEP) { say("%s is asleep. Turn the lights on first.", nm()); return; }
   if (S->energy < 12) { say("%s is too tired to play.", nm()); return; }
@@ -108,7 +110,8 @@ void actPlay() {
     toys.clear(); bool l = O.x > 160; Toy* p = toys.add();
     p->kind = T_BALL; p->x = l ? 24 : 296; p->y = 110; p->vx = l ? 2.6f : -2.6f; p->vy = -3; p->r = 4;
   } else {
-    for (int i = 0; i < 4; i++) { Toy* p = toys.add(); if (!p) break; p->kind = T_BUBBLE; p->x = rnd(40, 280); p->y = rnd(50, 170); p->r = rnd(5, 8); p->ph = rnd(0, TAU); }
+    spawnCrab(true);  // Play sends Pip a crab to hunt (crabs no longer wander in on their own)
+    return;
   }
   say(TXT[kind].toy, nm());
 }
@@ -141,7 +144,7 @@ static void eatCrab() {
   for (int i = 0; i < 10; i++) addSpark(crab.x, crab.y, rnd(-1.4f, 1.4f), rnd(-1.6f, .4f), {255, 110, 80});
   hasCrab = false; S->full = clampf(S->full + 30); S->happy = clampf(S->happy + 6);
   O.mode = M_EAT; O.timer = 1.5f; O.crabEat = 1.5f;
-  say("%s caught the crab and eats it. Fullness up.", nm());
+  say("%s caught the crab and eats it. Fullness up.", nm()); crunch(1);
 }
 
 static uint32_t taps[4]; static int tapN = 0;
@@ -272,7 +275,14 @@ static void octoAI(float dt, float f) {
   float dx = O.tx - O.x, dy = O.ty - O.y, d = hypotf(dx, dy); if (d == 0) d = 1;
   bool mv = d > 5 && O.mode != M_EAT;
   O.pulse += dt * (mv ? (O.mode == M_STARTLED || O.mode == M_POUNCE ? 11 : O.mode == M_STALK ? 3.5f : 7.5f) : 2.2f);
-  if (mv) {
+  // Before swimming down Pip turns over so the mantle leads (as a real octopus jets
+  // mantle-first), and turns back upright once he stops or heads up again.
+  bool down = mv && dy / d > .55f && O.mode != M_STALK && O.mode != M_POUNCE && O.mode != M_CAMO && !octoBedded();
+  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : 0;
+  O.rot += (rotT - O.rot) * min(1.f, dt * 3.2f);
+  if (fabsf(O.rot - rotT) < .01f) O.rot = rotT;
+  bool aligned = fabsf(O.rot - rotT) < .35f;
+  if (mv && aligned) {
     float s = max(0.f, sinf(O.pulse)), k;
     switch (O.mode) { case M_STARTLED: k = 1.9f; break; case M_POUNCE: k = 2; break; case M_STALK: k = .5f; break; case M_HUNT: k = .85f; break; case M_PLAY: k = .8f; break; default: k = .55f; }
     float th = s * s * k; O.vx += dx / d * th * f; O.vy += dy / d * th * f;
@@ -290,15 +300,22 @@ static void octoAI(float dt, float f) {
   O.sw += (((spd > .35f || (mv && O.mode != M_STALK)) && !octoBedded() && O.mode != M_POUNCE ? 1 : 0) - O.sw) * min(1.f, dt * 3);
   if (spd > .25f) O.hd = atan2f(-O.vy, -O.vx);
   O.lean += (clampf(O.vx * 1.4f, -1, 1) - O.lean) * .1f * f;
-  // reddish brown at rest, deep red when aroused, sandy when stalking, white when scared
-  Col tc{168, 74, 50}; O.mot = .6f;
-  if (octoBedded()) { tc = mix({196, 182, 170}, {170, 70, 48}, powf(max(0.f, sinf(t * .6f)), 10)); O.mot = .25f; }
-  else if (O.mode == M_STARTLED) { tc = {232, 226, 218}; O.mot = .1f; }
+  // At rest Pip drifts slowly through bright colours (a new one every 10 to 16 s, a little
+  // faster when happy); deep red when pouncing, sandy when stalking, white when scared.
+  // Bright colours only; the drab ones are kept for hiding (camouflage) and hunting.
+  static const Col PAL[] = {{214, 52, 40}, {234, 122, 48}, {242, 172, 64}, {238, 112, 112}, {176, 60, 152},
+                            {124, 72, 186}, {70, 132, 206}, {40, 170, 170}, {200, 70, 60}, {226, 90, 140}};
+  static int palI = 0; static float palT = 0;
+  palT -= dt;
+  if (palT <= 0) { int n; do n = (int)rnd(0, 10) % 10; while (n == palI); palI = n; palT = S->happy > 75 ? rnd(7, 11) : rnd(10, 16); }
+  Col tc = PAL[palI]; O.mot = .6f;
+  if (octoBedded()) { tc = mix({204, 150, 128}, {170, 70, 48}, powf(max(0.f, sinf(t * .6f)), 10)); O.mot = .25f; }
+  else if (O.mode == M_STARTLED) { tc = {240, 176, 150}; O.mot = .1f; }  // pale flush (not white)
   else if (O.mode == M_STALK) { tc = {156, 128, 92}; O.mot = 1; }
   else if (O.mode == M_POUNCE) { tc = {120, 28, 22}; O.mot = .3f; }
-  else if (S->full < 25) { tc = {150, 100, 84}; O.mot = .5f; }
-  else if (S->happy < 30) { tc = {128, 102, 96}; O.mot = .4f; }
-  else if (S->happy > 75) { tc = mix({186, 52, 38}, {172, 84, 52}, (sinf(t * .5f) + 1) / 2); O.mot = .75f; }
+  else if (S->full < 25) O.mot = .5f;
+  else if (S->happy < 30) O.mot = .4f;
+  else if (S->happy > 75) O.mot = .75f;
   if (O.mode == M_CAMO && O.spot >= 0) {
     const CamoSpot& sp = camo[O.spot];
     Col cc = holo ? (sp.hasH ? sp.h : Col{sp.c.r * .4f, sp.c.g * .4f, sp.c.b * .4f}) : sp.c;
@@ -309,7 +326,7 @@ static void octoAI(float dt, float f) {
   // history ring for colAt()
   if (hist.n == 64) { memmove(hist.t, hist.t + 1, 63 * sizeof(float)); memmove(hist.c, hist.c + 1, 63 * sizeof(Col)); hist.n = 63; }
   hist.t[hist.n] = t; hist.c[hist.n] = O.col; hist.n++;
-  while (hist.n > 2 && t - hist.t[0] > 1.4f) { memmove(hist.t, hist.t + 1, (hist.n - 1) * sizeof(float)); memmove(hist.c, hist.c + 1, (hist.n - 1) * sizeof(Col)); hist.n--; }
+  while (hist.n > 2 && t - hist.t[0] > 1.8f) { memmove(hist.t, hist.t + 1, (hist.n - 1) * sizeof(float)); memmove(hist.c, hist.c + 1, (hist.n - 1) * sizeof(Col)); hist.n--; }
 }
 
 // ---------- wolf ----------
@@ -404,7 +421,7 @@ static void dragonAI(float dt, float f) {
     if (fd >= 0) {
       Food& p = food[fd];
       O.mode = M_HUNT; float d = sgn(p.x - O.x); O.tx = clampf(p.x - d * 46, 56, 275); if (fabsf(O.tx - O.x) < 5) O.dir = d;
-      if (fabsf(p.y - (groundY(p.x) - 3)) < 6 && fabsf(O.x + d * 47 - p.x) < 13 && fabsf(O.vx) < 1) { O.dir = d; O.tg[0] = p.x; O.tg[1] = p.y; O.tongue = .24f; eat(fd); O.timer = .9f; }
+      if (fabsf(p.y - (groundY(p.x) - 3)) < 6 && fabsf(O.x + d * 47 - p.x) < 13 && fabsf(O.vx) < 1) { O.dir = d; O.tg[0] = p.x; O.tg[1] = p.y; O.tongue = .24f; eat(fd); crunch(.6f, .18f); O.timer = .9f; }
     } else if (fl >= 0) {
       Toy& fy = toys[fl];
       O.mode = M_PLAY; float d = sgn(fy.x - O.x); O.tx = clampf(fy.x - d * 48, 56, 275); if (fabsf(O.tx - O.x) < 6) O.dir = d;
@@ -414,7 +431,7 @@ static void dragonAI(float dt, float f) {
       if (!O.hasAim) { O.aim = -.04f; O.hasAim = true; }
       O.aim += (aimT - O.aim) * min(1.f, dt * 7); bool lined = fx > 2 && fabsf(O.aim - aimT) < .1f;
       if (O.jy == 0 && O.dir == d && lined && hypotf(fy.x - px, fy.y - py) < 46) {
-        O.jvy = 2.4f; O.tg[0] = fy.x; O.tg[1] = fy.y; O.tongue = .24f; pop(fl, {255, 226, 140}); say("%s snapped up the fly!", nm());
+        O.jvy = 2.4f; O.tg[0] = fy.x; O.tg[1] = fy.y; O.tongue = .24f; pop(fl, {255, 226, 140}); say("%s snapped up the fly!", nm()); crunch(.4f, .18f);
       }
     } else if (O.mode == M_BASK) { O.tx = 236; O.baskT -= dt; if (O.baskT <= 0) { O.mode = M_IDLE; O.timer = rnd(2, 4); } }
     else if (O.mode == M_BOB || O.mode == M_WAVE) { O.tx = O.x; if (O.timer <= 0) { O.mode = M_IDLE; O.timer = rnd(2, 4); } }
@@ -481,7 +498,6 @@ void step(float dt) {
     O.bub -= dt;
     if (O.bub < 0) { O.bub = O.mode == M_SLEEP ? rnd(3, 6) : rnd(.8f, 2.2f); Bubble* b = bubbles.add(); if (b) *b = {O.x - O.lean * 10 + rnd(-6, 6), O.y - 28, rnd(1, 2.6f), rnd(0, TAU)}; }
   }
-  if (!wolfLike()) { crabT -= dt; if (crabT <= 0) { if (!hasCrab && lights) spawnCrab(false); crabT = rnd(45, 100); } }
   if (hasCrab) {
     bool hunted = O.mode == M_STALK || O.mode == M_POUNCE, near = hunted && fabsf(crab.x - O.x) < 50; crab.age += dt;
     if (crab.pause > 0 && !near) crab.pause -= dt;
@@ -506,6 +522,13 @@ void step(float dt) {
   for (int i = ink.n - 1; i >= 0; i--) if (ink[i].l <= 0) ink.erase(i);
   for (int i = zs.n - 1; i >= 0; i--) if (zs[i].l <= 0) zs.erase(i);
   if (msgT > 0) msgT -= dt;
+  // Every couple of minutes, a note from Adam, framed by hearts.
+  static float loveT = 90;
+  loveT -= dt;
+  if (loveT <= 0) {
+    say(kind == OCTO ? "Adam loves you" : "Daddy loves you");
+    captionHearts = true; msgT = 6; loveT = rnd(110, 150);
+  }
 }
 
 void setPet(PetKind k) {

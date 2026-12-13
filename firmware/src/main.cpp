@@ -2,17 +2,30 @@
 // The pet logic and drawing mirror the web emulator in ../emulator/index.html.
 #include <Arduino.h>
 #include <Preferences.h>
+#include <rom/rtc.h>
 #include "config.h"
 #include "display.h"
 #include "gfx.h"
 #include "assets.h"
 #include "world.h"
+#include "audio.h"
+
+// The scenes build 1.3 KB Poly objects on the stack; the default 8 KB loop stack
+// overflowed in the desert scene. 32 KB leaves plenty of headroom.
+SET_LOOP_TASK_STACK_SIZE(32 * 1024);
 
 static Preferences prefs;
 static LGFX* lcd = nullptr;
 static LGFX_Sprite* frame = nullptr;
 static bool mirror = DEFAULT_MIRROR, invertPanel = LCD_INVERT_DEFAULT;
 static uint32_t lastSave = 0;
+static int bootReason = 0, bootRtcReason = 0;
+// Double-tap RST to change pets. The RST button reports the same reset reason as plugging in
+// power, and it clears all RAM (RTC memory too, tested on the board), so one press cannot be told
+// from a power-up. Instead a flag in flash is set at each power-on boot and cleared once the board
+// has run for DOUBLE_RST_MS: a power-on boot that still finds it set came within that window.
+#define DOUBLE_RST_MS 2500
+static bool quickFlag = false, quickPending = false;
 
 // ---------- saved settings and stats (NVS) ----------
 static void save() {
@@ -25,6 +38,8 @@ static void save() {
   prefs.putBool("hud", hudOn);
   prefs.putBool("caption", captionOn);
   prefs.putFloat("tscale", timeScale);
+  prefs.putBool("sound", soundOn);
+  prefs.putFloat("volume", volume);
   prefs.putBytes("stats", pets, sizeof pets);
   prefs.end();
   lastSave = millis();
@@ -39,21 +54,40 @@ static void load() {
     hudOn = prefs.getBool("hud", DEFAULT_HUD);
     captionOn = prefs.getBool("caption", DEFAULT_CAPTION);
     timeScale = prefs.getFloat("tscale", DEFAULT_TIME_SCALE);
+    soundOn = prefs.getBool("sound", true);
+    volume = prefs.getFloat("volume", 1);
     if (prefs.getBytesLength("stats") == sizeof pets) prefs.getBytes("stats", pets, sizeof pets);
   } else kind = (PetKind)DEFAULT_PET;
   prefs.end();
 }
 
-void playHowl() {}  // the board has a speaker amp (ES8311 + FM8002E); sound is not wired up yet
 
-static void applyRotation() { lcd->setRotation(LCD_ROTATION + (mirror ? 4 : 0)); }
+// ---------- frame push on core 0 ----------
+// Drawing (core 1) and the SPI push (~31 ms at 40 MHz) run at the same time: each frame is
+// copied to a PSRAM buffer, and a task on core 0 sends that copy while the next frame draws.
+// pushDone is held by whoever owns the panel; take it before any other lcd call.
+static uint16_t* sendBuf = nullptr;
+static SemaphoreHandle_t pushReady = nullptr, pushDone = nullptr;
+static void pushTask(void*) {
+  for (;;) {
+    xSemaphoreTake(pushReady, portMAX_DELAY);
+    lcd->pushImage(0, 0, SCR_W, SCR_H, (const lgfx::swap565_t*)sendBuf);
+    xSemaphoreGive(pushDone);
+  }
+}
+struct LcdLock {
+  LcdLock() { if (pushDone) xSemaphoreTake(pushDone, portMAX_DELAY); }
+  ~LcdLock() { if (pushDone) xSemaphoreGive(pushDone); }
+};
+
+static void applyRotation() { LcdLock l; lcd->setRotation(LCD_ROTATION + (mirror ? 4 : 0)); }
 static void nextPet() { setPet((PetKind)((kind + 1) % 3)); save(); }
 static void toggleMirror() { mirror = !mirror; applyRotation(); Serial.printf("Mirror %s\n", mirror ? "on" : "off"); save(); }
 
 // ---------- buttons ----------
 struct Button {
   uint8_t pin; void (*shortPress)(); void (*longPress)();
-  bool down = false, longDone = false; uint32_t since = 0, change = 0;
+  bool down = false, longDone = false, disabled = false; uint32_t since = 0, change = 0;
 };
 static Button buttons[] = {
   {PIN_BTN_FEED, [] { actFeed(); }, [] { actCrab(); }},
@@ -64,13 +98,16 @@ static Button buttons[] = {
 static void pollButtons() {
   uint32_t now = millis();
   for (auto& b : buttons) {
+    if (b.disabled) continue;
     bool d = digitalRead(b.pin) == LOW;
     if (d != b.down && now - b.change > 30) {  // 30 ms debounce
       b.change = now; b.down = d;
       if (d) { b.since = now; b.longDone = false; }
-      else if (!b.longDone) b.shortPress();
+      else if (!b.longDone) { Serial.printf("Button GPIO %d short press\n", b.pin); b.shortPress(); }
     }
-    if (b.down && !b.longDone && now - b.since >= LONG_PRESS_MS) { b.longDone = true; b.longPress(); }
+    if (b.down && !b.longDone && now - b.since >= LONG_PRESS_MS) {
+      b.longDone = true; Serial.printf("Button GPIO %d long press\n", b.pin); b.longPress();
+    }
   }
 }
 
@@ -78,7 +115,8 @@ static void pollButtons() {
 static void help() {
   Serial.println(F("Commands: f feed, p play, t pet, l lights, c crab, n next pet,\n"
                    "  m mirror, v hologram/screen art, i invert colours, h meters, k captions,\n"
-                   "  s pet time 1x/10x/60x, r reset pet, ? this help"));
+                   "  s pet time 1x/10x/60x, r reset pet, a sound on/off, b test crunch,\n"
+                   "  w test howl, + / - volume, R last reset reason, ? this help"));
 }
 static void pollSerial() {
   while (Serial.available()) {
@@ -92,11 +130,17 @@ static void pollSerial() {
       case 'n': nextPet(); break;
       case 'm': toggleMirror(); break;
       case 'v': holo = !holo; Serial.printf("%s art\n", holo ? "Hologram" : "Screen"); save(); break;
-      case 'i': invertPanel = !invertPanel; lcd->invertDisplay(invertPanel); Serial.printf("Invert %s\n", invertPanel ? "on" : "off"); save(); break;
+      case 'i': invertPanel = !invertPanel; { LcdLock l; lcd->invertDisplay(invertPanel); } Serial.printf("Invert %s\n", invertPanel ? "on" : "off"); save(); break;
       case 'h': hudOn = !hudOn; save(); break;
       case 'k': captionOn = !captionOn; save(); break;
       case 's': timeScale = timeScale < 5 ? 10 : timeScale < 30 ? 60 : 1; Serial.printf("Pet time %gx\n", timeScale); save(); break;
       case 'r': resetPet(); save(); break;
+      case 'a': soundOn = !soundOn; Serial.printf("Sound %s\n", soundOn ? "on" : "off"); save(); break;
+      case 'b': crunch(1); Serial.println("Crunch"); break;
+      case 'w': playHowl(); Serial.println("Howl"); break;
+      case '+': volume = min(4.f, volume * 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
+      case '-': volume = max(.05f, volume / 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
+      case 'R': Serial.printf("Last reset reason %d (rtc %d), quick flag %d\n", bootReason, bootRtcReason, quickFlag); break;
       case '?': help(); break;
       default: break;
     }
@@ -107,49 +151,100 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   Serial.println("\nPeppers Pets");
+  bootReason = (int)esp_reset_reason(); bootRtcReason = (int)rtc_get_reset_reason(0);
+  Serial.printf("Reset reason %d (rtc %d)\n", bootReason, bootRtcReason);
   load();
+  bool rstPressed = false;
+  if (bootRtcReason == POWERON_RESET) {
+    prefs.begin("pets", false); quickFlag = prefs.getBool("quick", false); rstPressed = quickFlag;
+    prefs.putBool("quick", !rstPressed); prefs.end();  // after a double-tap, the next press starts over
+    quickPending = !rstPressed;
+  }
+  if (rstPressed) { kind = (PetKind)((kind + 1) % 3); Serial.println("RST double-tap: next pet"); }
   for (auto& b : buttons) pinMode(b.pin, INPUT_PULLUP);
+  delay(5);
+  // A button held (or a pin pulled low by something else) at power-up would fire on its
+  // own, so ignore it until the next reset. Hold BOOT at power-up does not reach here.
+  for (auto& b : buttons) {
+    if (digitalRead(b.pin) == LOW) { b.disabled = true; Serial.printf("GPIO %d reads low at start: button ignored\n", b.pin); }
+  }
 
   lcd = new LGFX(invertPanel);
   lcd->init();
   applyRotation();
   lcd->setBrightness(LCD_BRIGHTNESS);
   lcd->fillScreen(TFT_BLACK);
+  audioInit();
 
   frame = new LGFX_Sprite(lcd);
-  frame->setPsram(true);
+  // Internal RAM first: drawing into PSRAM roughly doubled the draw time. Fall back to PSRAM.
+  frame->setPsram(false);
   frame->setColorDepth(16);
-  if (!frame->createSprite(SCR_W, SCR_H)) {
+  bool ok = frame->createSprite(SCR_W, SCR_H);
+  if (!ok) { frame->setPsram(true); ok = frame->createSprite(SCR_W, SCR_H); }
+  Serial.printf("Frame buffer in %s\n", ok && esp_ptr_internal(frame->getBuffer()) ? "internal RAM" : "PSRAM");
+  if (!ok) {
     lcd->setTextColor(TFT_RED);
     lcd->drawString("No PSRAM: check the PSRAM build settings", 4, 4);
     Serial.println("Could not allocate the frame buffer in PSRAM");
     while (true) delay(1000);
   }
   g.s = frame;
+  sendBuf = (uint16_t*)heap_caps_malloc(SCR_W * SCR_H * 2, MALLOC_CAP_SPIRAM);
+  if (sendBuf) {
+    pushReady = xSemaphoreCreateBinary();
+    pushDone = xSemaphoreCreateBinary();
+    xSemaphoreGive(pushDone);
+    xTaskCreatePinnedToCore(pushTask, "push", 4096, nullptr, 2, nullptr, 0);
+  } else Serial.println("No PSRAM for the send buffer: pushing on the main loop");
   loadAssets();
   worldInit();
+  if (rstPressed) save();
   help();
   Serial.printf("Free heap %u, free PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 }
 
 void loop() {
   static uint32_t last = micros(), fpsT = 0; static int fpsN = 0; static bool touching = false;
+  if (quickPending && millis() > DOUBLE_RST_MS) { quickPending = false; prefs.begin("pets", false); prefs.putBool("quick", false); prefs.end(); }
   pollButtons();
   pollSerial();
 #if TOUCH_ENABLED
+  // Count a tap only after the touch has held for 40 ms and keep 300 ms between taps,
+  // so single-sample glitches from the touch controller do not drop food.
+  static uint32_t touchSince = 0, lastTap = 0;
   int32_t tx, ty;
   bool touch = lcd->getTouch(&tx, &ty);
-  if (touch && !touching) tapAt(tx, ty);
+  uint32_t ms = millis();
+  if (touch && !touching) touchSince = ms;
+  if (touch && touchSince && ms - touchSince >= 40 && ms - lastTap >= 300) {
+    Serial.printf("Tap at %d,%d\n", (int)tx, (int)ty);
+    tapAt(tx, ty); lastTap = ms; touchSince = 0;
+  }
   touching = touch;
 #endif
   uint32_t now = micros();
   float el = (now - last) / 1e6f;
   if (el < 1.0f / TARGET_FPS - .001f) { delay(1); return; }
   last = now;
+  static uint32_t tStep = 0, tDraw = 0, tPush = 0;
+  uint32_t t0 = micros();
   step(min(el, .1f));
+  uint32_t t1 = micros();
   draw();
-  frame->pushSprite(0, 0);
+  uint32_t t2 = micros();
+  if (sendBuf) {
+    xSemaphoreTake(pushDone, portMAX_DELAY);  // wait for the previous frame to finish sending
+    memcpy(sendBuf, frame->getBuffer(), SCR_W * SCR_H * 2);
+    xSemaphoreGive(pushReady);
+  } else frame->pushSprite(0, 0);
+  uint32_t t3 = micros();
+  tStep += t1 - t0; tDraw += t2 - t1; tPush += t3 - t2;
   if (millis() - lastSave > 60000) save();
   fpsN++;
-  if (millis() - fpsT > 10000) { Serial.printf("%.1f fps, %d draw calls\n", fpsN * 1000.f / (millis() - fpsT), g.n); fpsT = millis(); fpsN = 0; }
+  if (millis() - fpsT > 10000) {
+    Serial.printf("%.1f fps, %d draw calls, ms/frame: step %.1f draw %.1f push %.1f\n", fpsN * 1000.f / (millis() - fpsT), g.n,
+                  tStep / 1000.f / fpsN, tDraw / 1000.f / fpsN, tPush / 1000.f / fpsN);
+    fpsT = millis(); fpsN = 0; tStep = tDraw = tPush = 0;
+  }
 }
