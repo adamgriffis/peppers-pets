@@ -135,13 +135,14 @@ void armsUpdate(float dt) {
   bool grab = O.mode == M_POUNCE && hasCrab, wrap = O.crabEat > 0;
   for (int i = 0; i < 8; i++) {
     Arm& A = ARMS[i];
-    float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, bx = O.x + k * 2.6f, by = O.y + 11, ang, dist;
+    float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, cr = cosf(O.rot), sr = sinf(O.rot), bx = O.x + k * 2.6f * cr - 11 * sr, by = O.y + k * 2.6f * sr + 11 * cr, ang, dist;
     if (sl || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
     else {
       ang = PI / 2 - k * .32f + 1.0f * sinf(t * .41f + ph) + .45f * sinf(t * 1.13f + ph * 2.1f) - cs * .35f * max(0.f, sinf(t * .29f + ph * 3));
       dist = len * (.5f + .22f * sinf(t * .67f + ph * 1.7f));
       A.dart -= dt; if (sw < .2f && A.dart < -rnd(1.5f, 4)) { A.dart = .45f; A.dx = rnd(-1, 1) * 12; A.dy = rnd(-1, .6f) * 12; }
     }
+    ang += O.rot;  // the arms turn with the body
     float txp = bx + cosf(ang) * dist, typ = by + sinf(ang) * dist;
     if (A.dart > 0 && sw < .2f) { txp += A.dx; typ += A.dy; }
     // the two front arms reach for food or toys within range, only while still
@@ -265,23 +266,26 @@ static void octoTablesInit() {
 }
 static void drawOcto() {
   Col c = O.col; bool sl = octoBedded(); float x = O.x, y = O.y, m = O.mot;
+  // offsets from the body centre, turned with the body (O.rot)
+  float rc = cosf(O.rot), rs = sinf(O.rot);
+  auto RP = [&](float dx, float dy) { return Pt{x + dx * rc - dy * rs, y + dx * rs + dy * rc}; };
   uint16_t base = rgbf(c), shade = rgbf(c, .66f), deep = rgbf(c, .45f), lite = rgbf(mix(c, {236, 206, 180}, .4f));
   uint16_t suck = rgbf(mix(c, {240, 214, 196}, .45f));
   float hid = O.mode == M_CAMO ? O.camoK : 0;
-  float still = -PI / 2 + .25f * (1 - hid) * sinf(t * .5f) - O.lean * .3f + (O.mode == M_CAMO && O.spot >= 0 ? O.camoK * 1.15f * (camo[O.spot].x > 160 ? 1 : -1) : 0);
+  float still = -PI / 2 + O.rot + .25f * (1 - hid) * sinf(t * .5f) - O.lean * .3f + (O.mode == M_CAMO && O.spot >= 0 ? O.camoK * 1.15f * (camo[O.spot].x > 160 ? 1 : -1) : 0);
   float df = fmodf((O.hd + PI) - still + PI * 3, TAU); if (df < 0) df += TAU; df -= PI; df = clampf(df, -.7f, .7f);
   O.ma += (df * O.sw - O.ma) * .15f; float ax = still + O.ma;
   float breathe = 1 + .06f * (1 - hid * .85f) * sinf(t * (sl ? 1.2f : 2.6f)), jet = 1 - .18f * max(0.f, sinf(O.pulse)) * O.sw;
-  float hx = x, hy = y - 3, ca = cosf(ax), sa = sinf(ax);
+  Pt hp = RP(0, -3); float hx = hp.x, hy = hp.y, ca = cosf(ax), sa = sinf(ax);
   auto M = [&](float u, float v) { float uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet; return Pt{hx + ca * uu - sa * vv, hy + sa * uu + ca * vv}; };
   for (int i : {1, 3, 5, 7}) arm(i, true, 0, false);
   Col ch = colAt(RIPPLE_HEAD); uint16_t hb = rgbf(ch), hs = rgbf(ch, .66f), hd = rgbf(ch, .45f), hl = rgbf(mix(ch, {236, 206, 180}, .4f));
   // web between the arm bases
   Pt web[10]; int wn = 0;
   for (int i = 0; i < 8; i++) if (ARMS[i].init) web[wn++] = ARMS[i].p[4];
-  web[wn++] = {x - 9, y + 4}; web[wn++] = {x + 9, y + 4};
+  web[wn++] = RP(-9, 4); web[wn++] = RP(9, 4);
   if (wn == 10) {
-    float an[10]; for (int i = 0; i < 10; i++) an[i] = atan2f(web[i].y - y - 9, web[i].x - x);
+    Pt wc = RP(0, 9); float an[10]; for (int i = 0; i < 10; i++) an[i] = atan2f(web[i].y - wc.y, web[i].x - wc.x);
     for (int i = 1; i < 10; i++) for (int j = i; j > 0 && an[j - 1] > an[j]; j--) { std::swap(an[j - 1], an[j]); std::swap(web[j - 1], web[j]); }
     Poly wp; for (auto& p : web) wp.add(p.x, p.y); g.fillPolygon(wp, rgbf(colAt(RIPPLE_HEAD + .1f), .66f));
   }
@@ -303,11 +307,11 @@ static void drawOcto() {
   for (auto& p : PAP) { Pt q = M(p.x, p.y); g.drawPixel(q.x, q.y, lite); g.drawPixel(q.x, q.y + 1, deep); }
   { Pt q = M(18, -6); g.fillEllipse(q.x, q.y, 2, 1, lite); }
   // head with raised eye bumps and the siphon
-  g.fillEllipse(x, y + 3, 11, 8, hs); g.fillEllipse(x, y + 2, 10, 6.5f, hb);
-  float sd = O.lx >= 0 ? 1 : -1; g.fillEllipse(x + sd * 11, y + 6, 3, 2, hd); g.fillEllipse(x + sd * 12, y + 6, 1.5f, 1, hs);
+  { Pt a = RP(0, 3), b = RP(0, 2); g.fillEllipse(a.x, a.y, 11, 8, hs); g.fillEllipse(b.x, b.y, 10, 6.5f, hb); }
+  float sd = O.lx >= 0 ? 1 : -1; { Pt a = RP(sd * 11, 6), b = RP(sd * 12, 6); g.fillEllipse(a.x, a.y, 3, 2, hd); g.fillEllipse(b.x, b.y, 1.5f, 1, hs); }
   bool sc = O.mode == M_STARTLED, hungry = S->full < 25 && !sl;
   for (int s = -1; s <= 1; s += 2) {
-    float ex = x + s * 8, ey = y - 1;
+    Pt ep = RP(s * 8, -1); float ex = ep.x, ey = ep.y;
     g.fillEllipse(ex, ey - 1, 5.5f, 5, hb); g.fillEllipse(ex, ey - 3, 4, 2, hl);
     if (sl || O.bl > 0) { g.drawLine(ex - 3, ey, ex + 3, ey, hd); continue; }
     g.fillEllipse(ex, ey, sc ? 4.2f : 3.6f, sc ? 3.6f : 3, rgb(212, 168, 72));

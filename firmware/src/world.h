@@ -47,6 +47,7 @@ struct Pet {
   float flash = 0, joy = 0, restX = 252, lx = 0, ly = 0, bub = 1, zz = 1, dir = 1, walk = 0, jy = 0, jvy = 0, idleT = 0, wag = 0;
   // octopus
   float camoK = 0, camoT = 0, hideLen = 0, nextHide = -1, mot = 0.6f, ma = 0; int spot = -1;
+  float rot = 0;  // octopus body turn: 0 mantle up, +-PI mantle down (flips before swimming down)
   // wolf
   float stillT = 0, dayHowlT = -1; int wrow = 0;
   // dragon

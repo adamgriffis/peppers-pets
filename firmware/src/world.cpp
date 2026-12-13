@@ -99,6 +99,7 @@ void actFeed(float x) {
     p->ph = rnd(0, TAU); p->rest = 0; p->id = nextFoodId++;
   }
 }
+static void spawnCrab(bool manual);
 void actPlay() {
   if (O.mode == M_SLEEP) { say("%s is asleep. Turn the lights on first.", nm()); return; }
   if (S->energy < 12) { say("%s is too tired to play.", nm()); return; }
@@ -109,7 +110,8 @@ void actPlay() {
     toys.clear(); bool l = O.x > 160; Toy* p = toys.add();
     p->kind = T_BALL; p->x = l ? 24 : 296; p->y = 110; p->vx = l ? 2.6f : -2.6f; p->vy = -3; p->r = 4;
   } else {
-    for (int i = 0; i < 4; i++) { Toy* p = toys.add(); if (!p) break; p->kind = T_BUBBLE; p->x = rnd(40, 280); p->y = rnd(50, 170); p->r = rnd(5, 8); p->ph = rnd(0, TAU); }
+    spawnCrab(true);  // Play sends Pip a crab to hunt (crabs no longer wander in on their own)
+    return;
   }
   say(TXT[kind].toy, nm());
 }
@@ -273,7 +275,14 @@ static void octoAI(float dt, float f) {
   float dx = O.tx - O.x, dy = O.ty - O.y, d = hypotf(dx, dy); if (d == 0) d = 1;
   bool mv = d > 5 && O.mode != M_EAT;
   O.pulse += dt * (mv ? (O.mode == M_STARTLED || O.mode == M_POUNCE ? 11 : O.mode == M_STALK ? 3.5f : 7.5f) : 2.2f);
-  if (mv) {
+  // Before swimming down Pip turns over so the mantle leads (as a real octopus jets
+  // mantle-first), and turns back upright once he stops or heads up again.
+  bool down = mv && dy / d > .55f && O.mode != M_STALK && O.mode != M_POUNCE && O.mode != M_CAMO && !octoBedded();
+  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : 0;
+  O.rot += (rotT - O.rot) * min(1.f, dt * 3.2f);
+  if (fabsf(O.rot - rotT) < .01f) O.rot = rotT;
+  bool aligned = fabsf(O.rot - rotT) < .35f;
+  if (mv && aligned) {
     float s = max(0.f, sinf(O.pulse)), k;
     switch (O.mode) { case M_STARTLED: k = 1.9f; break; case M_POUNCE: k = 2; break; case M_STALK: k = .5f; break; case M_HUNT: k = .85f; break; case M_PLAY: k = .8f; break; default: k = .55f; }
     float th = s * s * k; O.vx += dx / d * th * f; O.vy += dy / d * th * f;
@@ -295,13 +304,13 @@ static void octoAI(float dt, float f) {
   // faster when happy); deep red when pouncing, sandy when stalking, white when scared.
   // Bright colours only; the drab ones are kept for hiding (camouflage) and hunting.
   static const Col PAL[] = {{214, 52, 40}, {234, 122, 48}, {242, 172, 64}, {238, 112, 112}, {176, 60, 152},
-                            {124, 72, 186}, {70, 132, 206}, {228, 208, 188}, {200, 70, 60}, {226, 90, 140}};
+                            {124, 72, 186}, {70, 132, 206}, {40, 170, 170}, {200, 70, 60}, {226, 90, 140}};
   static int palI = 0; static float palT = 0;
   palT -= dt;
   if (palT <= 0) { int n; do n = (int)rnd(0, 10) % 10; while (n == palI); palI = n; palT = S->happy > 75 ? rnd(7, 11) : rnd(10, 16); }
   Col tc = PAL[palI]; O.mot = .6f;
-  if (octoBedded()) { tc = mix({196, 182, 170}, {170, 70, 48}, powf(max(0.f, sinf(t * .6f)), 10)); O.mot = .25f; }
-  else if (O.mode == M_STARTLED) { tc = {232, 226, 218}; O.mot = .1f; }
+  if (octoBedded()) { tc = mix({204, 150, 128}, {170, 70, 48}, powf(max(0.f, sinf(t * .6f)), 10)); O.mot = .25f; }
+  else if (O.mode == M_STARTLED) { tc = {240, 176, 150}; O.mot = .1f; }  // pale flush (not white)
   else if (O.mode == M_STALK) { tc = {156, 128, 92}; O.mot = 1; }
   else if (O.mode == M_POUNCE) { tc = {120, 28, 22}; O.mot = .3f; }
   else if (S->full < 25) O.mot = .5f;
@@ -489,7 +498,6 @@ void step(float dt) {
     O.bub -= dt;
     if (O.bub < 0) { O.bub = O.mode == M_SLEEP ? rnd(3, 6) : rnd(.8f, 2.2f); Bubble* b = bubbles.add(); if (b) *b = {O.x - O.lean * 10 + rnd(-6, 6), O.y - 28, rnd(1, 2.6f), rnd(0, TAU)}; }
   }
-  if (!wolfLike()) { crabT -= dt; if (crabT <= 0) { if (!hasCrab && lights) spawnCrab(false); crabT = rnd(45, 100); } }
   if (hasCrab) {
     bool hunted = O.mode == M_STALK || O.mode == M_POUNCE, near = hunted && fabsf(crab.x - O.x) < 50; crab.age += dt;
     if (crab.pause > 0 && !near) crab.pause -= dt;
