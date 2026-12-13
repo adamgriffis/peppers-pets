@@ -8,8 +8,8 @@
 #define PIN_LCD_DC   46
 #define PIN_LCD_CS   10
 #define PIN_LCD_BL   45   // backlight, active high, PWM
-// SPI write clock. 40 MHz is safe. 80 MHz roughly halves the time to push a frame;
-// try it if the picture stays clean.
+// SPI write clock. 40 MHz is safe. 80 MHz was tried on a real ES3C28P board and the
+// picture shifted around (corrupted data), so keep 40.
 #define LCD_SPI_HZ   40000000
 // IPS panels usually need colour inversion. If black shows as white, flip this
 // (or send 'i' over serial to test it live; the choice is saved).

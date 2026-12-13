@@ -504,7 +504,9 @@ static void drawHud() {
 }
 static void drawCaption() {
   if (!captionOn || msgT <= 0 || !caption[0]) return;
-  LGFX_Sprite* s = g.s; s->setFont(&fonts::Font0); s->setTextSize(1);
+  LGFX_Sprite* s = g.s; s->setFont(&fonts::Font2); s->setTextSize(1);  // 16 px: Font0 was too small to read in the cube
+  // Along the top edge, to the right of the meters when they are on.
+  const int left = hudOn ? 62 : 6, right = SCR_W - 6, maxW = right - left, lh = 16;
   float k = min(1.f, msgT / .5f); uint16_t col = rgbf({230, 236, 255}, k * max(g.dim, .7f));
   // word-wrap into at most two centred lines
   char lines[2][96]; int nl = 0; const char* src = caption;
@@ -513,16 +515,16 @@ static void drawCaption() {
     for (;;) {
       const char* e = q; while (*e && *e != ' ') e++;
       int L = e - src; memcpy(tmp, src, L); tmp[L] = 0;
-      if (s->textWidth(tmp) > 304 && fit > 0) break;
+      if (s->textWidth(tmp) > maxW && fit > 0) break;
       fit = L; if (!*e) break; q = e + 1;
     }
     memcpy(lines[nl], src, fit); lines[nl][fit] = 0; nl++;
     src += fit; while (*src == ' ') src++;
   }
-  int y0 = SCR_H - 4 - nl * 10;
+  int y0 = 4;
   s->setTextColor(col);
   s->setTextDatum(lgfx::top_center);
-  for (int i = 0; i < nl; i++) s->drawString(lines[i], SCR_W / 2, y0 + i * 10);
+  for (int i = 0; i < nl; i++) s->drawString(lines[i], (left + right) / 2, y0 + i * lh);
 }
 
 void draw() {
