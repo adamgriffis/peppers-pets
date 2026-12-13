@@ -50,7 +50,7 @@ struct Rope { bool on = false; RopePh ph = RP_DROP; float side = 1, x = 0, ey = 
 enum PoolPh : uint8_t { PP_APPEAR, PP_APPROACH, PP_HOP, PP_SPLASH, PP_OUT, PP_DEFLATE };
 struct Drop { float x, y, vx, vy; };
 struct PoolT { bool on = false; PoolPh ph = PP_APPEAR; float x = 118, s = 0, t = 0, fx = 118, fv = 0, side = 1; Drop d[24]; int nd = 0; };
-const int JAR_W = 46, JAR_H = 62;
+const int JAR_W = 30, JAR_H = 44;  // smaller than Pip: he has to squeeze to get in
 struct CamoSpot { float x, y, s; Col c, h; bool hasH; };
 
 struct Pet {
@@ -62,6 +62,7 @@ struct Pet {
   // octopus
   float camoK = 0, camoT = 0, hideLen = 0, nextHide = -1, mot = 0.6f, ma = 0; int spot = -1;
   float wallK = 0, wallT = 0, wallY = 110, wallPh = 0, wallS = 1, nextWall = -1;  // exploring a side wall
+  float qz = 0, tc = 0;  // squeezed into the jar; tail curled up in the pool
   float rot = 0;  // octopus body turn: 0 mantle up, +-PI mantle down (flips before swimming down)
   // wolf
   float stillT = 0, dayHowlT = -1; int wrow = 0;

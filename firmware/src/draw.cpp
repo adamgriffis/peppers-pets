@@ -114,6 +114,18 @@ struct Arm { float ph; Pt p[NJ + 1]; bool init = false; Pt tip; bool hasTip = fa
 static Arm ARMS[8];
 void armTip(int i, float& x, float& y) { x = ARMS[i].tip.x; y = ARMS[i].tip.y; }
 static bool armsReady = false;
+// on the glass each arm runs out to the wall and then lies flat along it, half spreading up and half down
+static void hugWall(Arm& A, int i, float bx, float by, float ph) {
+  float u = O.wallS < 0 ? i / 7.f : (7 - i) / 7.f, v = (u - .5f) * 2, dv = v < 0 ? -1 : 1, inw = O.wallS < 0 ? 1 : -1;
+  float cx = (O.wallS < 0 ? 3 : 317) + inw * ((1 - fabsf(v)) * 4 + (i % 2) * 3), cy = by + v * 28, h = max(hypotf(cx - bx, cy - by), 1.f);
+  for (int j = 0; j <= NJ; j++) {
+    float s = j * SL, x, y;
+    if (s <= h) { float q = s / h; x = bx + (cx - bx) * q; y = by + (cy - by) * q; }
+    else { float e = s - h; x = cx + inw * 1.2f * sinf(e * .25f + t * 1.3f + ph); y = cy + dv * e; }
+    y = clampf(y, 4, GY - 4); A.p[j].x += (x - A.p[j].x) * O.wallK; A.p[j].y += (y - A.p[j].y) * O.wallK;
+  }
+  A.tip = A.p[NJ];
+}
 static void solveArm(Arm& A, float bx, float by, float txp, float typ) {
   Pt* P = A.p;
   if (!A.init || hypotf(P[0].x - bx, P[0].y - by) > 40) {
@@ -134,10 +146,13 @@ void armsUpdate(float dt) {
   for (int i = 0; i < food.n; i++) { float d = hypotf(food[i].x - O.x, food[i].y - O.y); if (d < bd) { bd = d; fd = i; } }
   bd = 1e9f; for (int i = 0; i < toys.n; i++) { float d = hypotf(toys[i].x - O.x, toys[i].y - O.y); if (d < bd) { bd = d; ty = i; } }
   bool grab = O.mode == M_POUNCE && huntI >= 0, wrap = O.crabEat > 0;
+  // squeezing into the jar: he narrows as he pushes through the mouth, and stays narrow inside
+  { float sq = 0; if (O.mode == M_JAR && jar.on && (jar.ph == JP_SQUEEZE || jar.ph == JP_INSIDE || jar.ph == JP_LEAVE)) sq = clampf((O.y - (jar.y - JAR_H - 30)) / 26, 0, 1); O.qz += (sq - O.qz) * min(1.f, dt * 4); }
+  float qx = 1 - .42f * O.qz, qy = 1 - .18f * O.qz;
   for (int i = 0; i < 8; i++) {
     Arm& A = ARMS[i];
-    float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, cr = cosf(O.rot), sr = sinf(O.rot), bx = O.x + k * 2.6f * cr - 11 * sr, by = O.y + k * 2.6f * sr + 11 * cr, ang, dist;
-    bool inJar = O.mode == M_JAR && jar.on && (jar.ph == JP_INSIDE || (jar.ph == JP_SQUEEZE && hypotf(jar.x - O.x, jar.y - 24 - O.y) < 30));
+    float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, cr = cosf(O.rot), sr = sinf(O.rot), bx = O.x + k * 2.6f * qx * cr - 11 * qy * sr, by = O.y + k * 2.6f * qx * sr + 11 * qy * cr, ang, dist;
+    bool inJar = O.mode == M_JAR && jar.on && (jar.ph == JP_INSIDE || (jar.ph == JP_SQUEEZE && hypotf(jar.x - O.x, jar.y - 12 - O.y) < 30));
     if (sl || inJar || O.mode == M_PANIC || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
     else {
       ang = PI / 2 - k * .32f + 1.0f * sinf(t * .41f + ph) + .45f * sinf(t * 1.13f + ph * 2.1f) - cs * .35f * max(0.f, sinf(t * .29f + ph * 3));
@@ -160,16 +175,17 @@ void armsUpdate(float dt) {
       float jt = jar.y - JAR_H;
       if (jar.ph == JP_TWIST) {
         float sd = i < 4 ? -1 : 1, lt = jt - 5 - jar.lidUp, lw = JAR_W - 6; fast = true;
-        if (i < 2 || i > 5) { txp = jar.x + sd * (JAR_W / 2.f + 1.5f + 1.2f * sinf(t * 1.5f + ph)); typ = jt + (i == 0 || i == 7 ? 30 : 15) + 2 * sinf(t * 1.1f + ph); }
-        else if (jar.prog <= .45f) { txp = jar.x + (i - 3.5f) * 8 + 6 * sinf(t * 2.3f + ph); typ = lt + 2 - 5 * max(0.f, sinf(t * 4 + ph * 2)); }
+        if (i < 2 || i > 5) { txp = jar.x + sd * (JAR_W / 2.f + 1.5f + 1.2f * sinf(t * 1.5f + ph)); typ = jt + (i == 0 || i == 7 ? 28 : 14) + 2 * sinf(t * 1.1f + ph); }
+        else if (jar.prog <= .45f) { txp = jar.x + (i - 3.5f) * 5 + 4 * sinf(t * 2.3f + ph); typ = lt + 2 - 5 * max(0.f, sinf(t * 4 + ph * 2)); }
         else {  // grip the lid's face and drag it round with the ridges, let go, reach back
-          float c = fmodf(fmodf(jar.lidA / 6.43f + (i - 2) * .25f, 1) + 1, 1);
+          float c = fmodf(fmodf(jar.lidA / 3.57f + (i - 2) * .25f, 1) + 1, 1);
           if (c < .7f) { txp = jar.x - lw / 2 + 2 + c / .7f * (lw - 4); typ = lt + 3; }
           else { float u = (c - .7f) / .3f; txp = jar.x + lw / 2 - 2 - u * (lw - 4); typ = lt - 3 - 4 * sinf(PI * u); }
         }
       } else if (jar.ph == JP_REACH && i == 3) {
         if (jar.held) { txp = O.x + 2; typ = O.y + 10; } else { float x, y, d; shrimpPos(x, y, d); txp = x; typ = y; }
       }
+      if (inJar) { txp = jar.x + (i - 3.5f) * 3 + 1.5f * sinf(t + ph); typ = jar.y - 3 - (i % 3) * 5; }
     }
     // the two front arms reach for food or toys within range, only while still
     if ((i == 3 || i == 4) && !sl && sw < .5f) {
@@ -185,6 +201,11 @@ void armsUpdate(float dt) {
     float kk = min(1.f, dt * (grab || fast ? 14 : A.dart > 0 && sw < .2f ? 9 : sl ? 1.5f : 3.5f + sw * 7));
     A.tip.x += (txp - A.tip.x) * kk; A.tip.y += (typ - A.tip.y) * kk;
     solveArm(A, bx, by, A.tip.x, A.tip.y);
+    if (O.mode == M_WALL && O.wallK > 0) hugWall(A, i, bx, by, ph);
+    if (inJar) {  // all his arms packed inside the glass
+      float l = jar.x - JAR_W / 2.f + 2, r = jar.x + JAR_W / 2.f - 2;
+      for (int j = 0; j <= NJ; j++) { A.p[j].x = clampf(A.p[j].x, l, r); A.p[j].y = min(A.p[j].y, jar.y - 2); }
+    }
   }
 }
 // colour as it was d seconds ago, so a change travels from the mantle down each arm
@@ -293,8 +314,8 @@ static void octoTablesInit() {
 static void drawOcto() {
   Col c = O.col; bool sl = octoBedded(); float x = O.x, y = O.y, m = O.mot;
   // offsets from the body centre, turned with the body (O.rot)
-  float rc = cosf(O.rot), rs = sinf(O.rot);
-  auto RP = [&](float dx, float dy) { return Pt{x + dx * rc - dy * rs, y + dx * rs + dy * rc}; };
+  float rc = cosf(O.rot), rs = sinf(O.rot), qx = 1 - .42f * O.qz, qy = 1 - .18f * O.qz;  // qx, qy: squeezed into the jar
+  auto RP = [&](float dx, float dy) { return Pt{x + (dx * rc - dy * rs) * qx, y + (dx * rs + dy * rc) * qy}; };
   uint16_t base = rgbf(c), shade = rgbf(c, .66f), deep = rgbf(c, .45f), lite = rgbf(mix(c, {236, 206, 180}, .4f));
   uint16_t suck = rgbf(mix(c, {240, 214, 196}, .45f));
   float hid = O.mode == M_CAMO ? O.camoK : 0;
@@ -303,7 +324,7 @@ static void drawOcto() {
   O.ma += (df * O.sw - O.ma) * .15f; float ax = still + O.ma;
   float breathe = 1 + .06f * (1 - hid * .85f) * sinf(t * (sl ? 1.2f : 2.6f)), jet = 1 - .18f * max(0.f, sinf(O.pulse)) * O.sw;
   Pt hp = RP(0, -3); float hx = hp.x, hy = hp.y, ca = cosf(ax), sa = sinf(ax);
-  auto M = [&](float u, float v) { float uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet; return Pt{hx + ca * uu - sa * vv, hy + sa * uu + ca * vv}; };
+  auto M = [&](float u, float v) { float uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet; return Pt{hx + (ca * uu - sa * vv) * qx, hy + (sa * uu + ca * vv) * qy}; };
   for (int i : {1, 3, 5, 7}) arm(i, true, 0, false);
   Col ch = colAt(RIPPLE_HEAD); uint16_t hb = rgbf(ch), hs = rgbf(ch, .66f), hd = rgbf(ch, .45f), hl = rgbf(mix(ch, {236, 206, 180}, .4f));
   // web between the arm bases
@@ -333,12 +354,12 @@ static void drawOcto() {
   for (auto& p : PAP) { Pt q = M(p.x, p.y); g.drawPixel(q.x, q.y, lite); g.drawPixel(q.x, q.y + 1, deep); }
   { Pt q = M(18, -6); g.fillEllipse(q.x, q.y, 2, 1, lite); }
   // head with raised eye bumps and the siphon
-  { Pt a = RP(0, 3), b = RP(0, 2); g.fillEllipse(a.x, a.y, 11, 8, hs); g.fillEllipse(b.x, b.y, 10, 6.5f, hb); }
+  { Pt a = RP(0, 3), b = RP(0, 2); g.fillEllipse(a.x, a.y, 11 * qx, 8 * qy, hs); g.fillEllipse(b.x, b.y, 10 * qx, 6.5f * qy, hb); }
   float sd = O.lx >= 0 ? 1 : -1; { Pt a = RP(sd * 11, 6), b = RP(sd * 12, 6); g.fillEllipse(a.x, a.y, 3, 2, hd); g.fillEllipse(b.x, b.y, 1.5f, 1, hs); }
   bool sc = O.mode == M_STARTLED || O.mode == M_PANIC, hungry = S->full < 25 && !sl;
   for (int s = -1; s <= 1; s += 2) {
     Pt ep = RP(s * 8, -1); float ex = ep.x, ey = ep.y;
-    g.fillEllipse(ex, ey - 1, 5.5f, 5, hb); g.fillEllipse(ex, ey - 3, 4, 2, hl);
+    g.fillEllipse(ex, ey - 1, 5.5f * qx, 5 * qy, hb); g.fillEllipse(ex, ey - 3, 4 * qx, 2, hl);
     if (sl || O.bl > 0) { g.drawLine(ex - 3, ey, ex + 3, ey, hd); continue; }
     g.fillEllipse(ex, ey, sc ? 4.2f : 3.6f, sc ? 3.6f : 3, rgb(212, 168, 72));
     float pw = sc ? 2 : 4.5f, ph2 = sc ? 1 : 1.6f; g.fillRect(ex - pw / 2 + O.lx * .8f, ey - ph2 / 2, pw, ph2, rgb(12, 8, 8));
@@ -522,8 +543,11 @@ static void drawDragon() {
   DLeg LF = leg(true, ph + PI, true), LH = leg(false, ph, true), NF = leg(true, ph, false), NH = leg(false, ph + PI, false);
   { Poly ps[2] = {LF.pts, LH.pts}; uint16_t cs[2] = {far, far}; group(ps, cs, 2, oc); } toes(LF, oc); toes(LH, oc);
   float tw = sinf(t * 1.1f) * 1.6f * (sl ? .25f : 1) + (st ? -3 : 0);
+  // in the paddling pool he curls his tail round under the water, so none of it pokes out past the rim
+  bool inPool = pool.on && (pool.ph == PP_SPLASH || (pool.ph == PP_HOP && fabsf(O.x - pool.x) < 30)); O.tc += ((inPool ? 1 : 0) - O.tc) * .12f;
+  static const float TC[6][2] = {{-15, -6.5f}, {-23, -4.5f}, {-29, -2.6f}, {-30, -.9f}, {-24, -.6f}, {-17, -1.4f}};  // a loop that stays behind the pool's front wall
   Pt TPl[6] = {{-15, -6.5f * Lb - sway}, {-24, -4.8f * Lb}, {-33, -3.3f}, {-42, -2.3f}, {-51, -1.7f}, {-59, -2.4f - tw}}, TP[6];
-  for (int i = 0; i < 6; i++) TP[i] = P(TPl[i].x, TPl[i].y);
+  for (int i = 0; i < 6; i++) TP[i] = P(TPl[i].x + (TC[i][0] - TPl[i].x) * O.tc, TPl[i].y + (TC[i][1] - TPl[i].y) * O.tc);
   const float TW[6] = {13, 10, 7.4f, 5, 3, 1.5f};
   float ha = -.04f; if (sl) ha = .14f; else if (st) ha = -.2f; else if (bask) ha = -.3f; else if (O.hasAim && (O.mode == M_PLAY || O.tongue > 0)) ha = O.aim; else if (O.mode == M_HUNT) ha = .06f;
   if (!sl) ha += sinf(t * .9f) * .03f;
@@ -642,14 +666,15 @@ static void drawRope() {
   float x0 = R.ax, y0 = R.ay, x1, y1, sag; bool hang = R.ph == RP_DROP || R.ph == RP_WAIT;
   if (hang) { x0 = x1 = R.x; y0 = -2; y1 = R.ey; sag = 0; }
   else { wolfMouth(x1, y1); x1 -= O.dir * 2; sag = R.ph == RP_PULL ? 3 : 12; }
-  const int N = 18; float len = hypotf(x0 - x1, y0 - y1), px = x1, py = y1;
+  const int N = 18; float len = hypotf(x0 - x1, y0 - y1), px = x1, py = y1; bool vert = fabsf(x0 - x1) < fabsf(y0 - y1);
+  const float OF[4] = {-1, 0, 1, 2}; uint16_t RC[4] = {rgbf({236, 206, 150}, k), c, c, cd};  // four pixels thick
   for (int i = 1; i <= N; i++) {
     float u = (float)i / N, x = x1 + (x0 - x1) * u, y = y1 + (y0 - y1) * u + sag * sinf(PI * u);
-    g.drawLine(px, py, x, y, c); g.drawLine(px, py + 1, x, y + 1, cd);
-    if (fmodf(fmodf(u * len + R.scroll, 11) + 11, 11) < len / N) g.fillRect(x - 1, y - 1, 2, 3, cd);
+    for (int q = 0; q < 4; q++) { float ox = vert ? OF[q] : 0, oy = vert ? 0 : OF[q]; g.drawLine(px + ox, py + oy, x + ox, y + oy, RC[q]); }
+    if (fmodf(fmodf(u * len + R.scroll, 11) + 11, 11) < len / N) g.fillRect(x - 1, y - 1, 3, 4, cd);
     px = x; py = y;
   }
-  if (hang) g.fillCircle(x1, y1 + 1, 2.5f, c);
+  if (hang) g.fillCircle(x1, y1 + 1, 3.5f, c);
 }
 static void drawFlamingo(float x, float y, float s) {
   uint16_t p = rgb(255, 120, 170), pd = rgb(220, 80, 140);

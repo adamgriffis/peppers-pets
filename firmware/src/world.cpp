@@ -158,7 +158,7 @@ extern void armTip(int i, float& x, float& y);  // draw.cpp
 static float jarTop() { return jar.y - JAR_H; }
 void shrimpPos(float& x, float& y, float& d) {
   if (jar.held) { armTip(3, x, y); d = 1; return; }
-  x = jar.x + 12 * sinf(t * .9f); y = jarTop() + 32 + 6 * sinf(t * 1.4f); d = cosf(t * .9f) > 0 ? 1 : -1;
+  x = jar.x + 7 * sinf(t * .9f); y = jarTop() + 26 + 4 * sinf(t * 1.4f); d = cosf(t * .9f) > 0 ? 1 : -1;
 }
 // The jar: Pip works out the lid, eats the shrimp, then squeezes inside for a while.
 static void dropJar() {
@@ -191,10 +191,10 @@ static void jarAI(float dt) {
       }
       break;
     case JP_SQUEEZE:
-      O.tx = J.x; O.ty = J.y - 24;
+      O.tx = J.x; O.ty = J.y - 12;
       if (hypotf(O.tx - O.x, O.ty - O.y) < 5) { J.ph = JP_INSIDE; J.t = rnd(5, 7); say("%s squeezes into the jar and makes himself at home.", nm()); }
       break;
-    case JP_INSIDE: O.tx = J.x; O.ty = J.y - 24; J.t -= dt; if (J.t <= 0) { J.ph = JP_LEAVE; say("%s squeezes back out of the jar.", nm()); } break;
+    case JP_INSIDE: O.tx = J.x; O.ty = J.y - 12; J.t -= dt; if (J.t <= 0) { J.ph = JP_LEAVE; say("%s squeezes back out of the jar.", nm()); } break;
     case JP_LEAVE: O.tx = J.x; O.ty = jt - 50; if (O.y < jt - 40) { J.ph = JP_FADE; O.mode = M_IDLE; O.timer = 1; } break;
     default: break;
   }
@@ -444,7 +444,7 @@ static void octoAI(float dt, float f) {
     O.vx = O.vy = 0; const CamoSpot& sp = camo[O.spot];
     O.x += (sp.x - O.x) * min(1.f, .08f * f); O.y += (sp.y - O.y) * min(1.f, .08f * f);
   } else if (O.mode == M_JAR && jar.on && jar.ph == JP_INSIDE) {
-    O.vx = O.vy = 0; O.x += (jar.x - O.x) * min(1.f, .1f * f); O.y += (jar.y - 24 - O.y) * min(1.f, .1f * f);
+    O.vx = O.vy = 0; O.x += (jar.x - O.x) * min(1.f, .1f * f); O.y += (jar.y - 12 - O.y) * min(1.f, .1f * f);
   } else if (O.mode == M_WALL && O.wallK > 0) {
     O.vx = O.vy = 0; O.x += ((O.wallS < 0 ? 30 : 290) - O.x) * min(1.f, .08f * f); O.y += (O.wallY - O.y) * min(1.f, .05f * f);
   } else O.vy += sinf(t * 1.6f) * .012f * f * (O.mode == M_SLEEP ? .3f : 1);
@@ -452,7 +452,7 @@ static void octoAI(float dt, float f) {
   if (settle) { float e = min(1.f, .03f * f); O.x += dx * e; O.y += dy * e; }
   if (O.x < 30) { O.x = 30; O.vx = 0; } if (O.x > 290) { O.x = 290; O.vx = 0; } if (O.y < 38) { O.y = 38; O.vy = 0; }
   O.crabEat = max(0.f, O.crabEat - dt);
-  float ymax = O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO || O.mode == M_JAR ? 212 : 182;
+  float ymax = O.mode == M_JAR ? 224 : O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO ? 212 : 182;
   if (O.y > ymax) { O.y += (ymax - O.y) * min(1.f, .12f * f); O.vy = min(O.vy, 0.f); }
   float spd = hypotf(O.vx, O.vy);
   O.sw += (((spd > .35f || (mv && O.mode != M_STALK)) && !octoBedded() && O.mode != M_POUNCE ? 1 : 0) - O.sw) * min(1.f, dt * 3);
@@ -532,7 +532,7 @@ static void wolfAI(float dt, float f) {
     O.vx = (O.x - ox) / max(f, .01f); O.dir = R.side; R.scroll += O.x - ox;
   }
   if (O.x < 50) { O.x = 50; O.vx = 0; } if (O.x > 270) { O.x = 270; O.vx = 0; }
-  if (fabsf(O.vx) > .15f && O.mode != M_STARTLED && O.mode != M_TUG) O.dir = sgn(O.vx);
+  if (fabsf(O.vx) > .15f && O.mode != M_STARTLED && !(O.mode == M_TUG && rope.ph == RP_PULL)) O.dir = sgn(O.vx);  // walks round to the rope facing forward, then turns to grab it
   O.walk += fabsf(O.vx) * .2f * f;
   if (O.jy > 0 || O.jvy > 0) { O.jy += O.jvy * f; O.jvy -= .25f * f; if (O.jy <= 0) { O.jy = 0; O.jvy = 0; } }
   O.idleT = O.mode == M_IDLE && fabsf(O.vx) < .1f ? O.idleT + dt : 0;

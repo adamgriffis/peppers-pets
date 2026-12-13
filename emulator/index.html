@@ -343,14 +343,14 @@ function eatCrab(){
 }
 // ---------- shrimp jar (Feed and Play together): Pip works out the lid, eats the shrimp, then squeezes inside ----------
 let jar=null;
-const JAR_W=46,JAR_H=62;
+const JAR_W=30,JAR_H=44; // smaller than Pip: he has to squeeze to get in
 function dropJar(){
  if(jar){say('There is already a jar in the tank.');return}
  jar={x:rnd(70,200),y:-4,vy:0,ph:'sink',t:0,dur:1,prog:0,lidA:0,lidUp:0,lid:null,held:false,eaten:false,fade:1,said:0};
  say(`A jar with a little shrimp inside sinks into the tank. ${nm()} is curious.`);
 }
 function jarTop(){return jar.y-JAR_H}
-function shrimpPos(){const J=jar,A=ARMS[3];if(J.held&&A&&A.tip)return{x:A.tip.x,y:A.tip.y,d:1};const jt=jarTop();return{x:J.x+12*Math.sin(t*.9),y:jt+32+6*Math.sin(t*1.4),d:Math.cos(t*.9)>0?1:-1}}
+function shrimpPos(){const J=jar,A=ARMS[3];if(J.held&&A&&A.tip)return{x:A.tip.x,y:A.tip.y,d:1};const jt=jarTop();return{x:J.x+7*Math.sin(t*.9),y:jt+26+4*Math.sin(t*1.4),d:Math.cos(t*.9)>0?1:-1}}
 function jarAI(dt){const J=jar,jt=jarTop();O.mode='jar';
  if(J.ph==='approach'){O.tx=J.x;O.ty=jt-25;if(Math.hypot(O.tx-O.x,O.ty-O.y)<8){J.ph='twist';J.t=J.dur=rnd(4.5,6.5);say(`${nm()} wraps his arms around the jar and tries to work out the lid.`)}}
  else if(J.ph==='twist'){O.tx=J.x;O.ty=jt-25;J.t-=dt;J.prog=1-J.t/J.dur;
@@ -360,8 +360,8 @@ function jarAI(dt){const J=jar,jt=jarTop();O.mode='jar';
  else if(J.ph==='reach'){O.tx=J.x;O.ty=jt-6;J.t-=dt;if(J.t<1)J.held=true;
   if(J.t<=0){const p=shrimpPos();for(let i=0;i<8;i++)sparks.push({x:p.x,y:p.y,vx:rnd(-1,1),vy:rnd(-1.2,.3),l:1,c:[255,140,120]});crunch(.4);
    S.full=clamp(S.full+12);S.happy=clamp(S.happy+20);J.held=false;J.eaten=true;J.ph='squeeze';say(`${nm()} pulls out the shrimp and gobbles it up. Now he wants to try the jar.`)}}
- else if(J.ph==='squeeze'){O.tx=J.x;O.ty=J.y-24;if(Math.hypot(O.tx-O.x,O.ty-O.y)<5){J.ph='inside';J.t=rnd(5,7);say(`${nm()} squeezes into the jar and makes himself at home.`)}}
- else if(J.ph==='inside'){O.tx=J.x;O.ty=J.y-24;J.t-=dt;if(J.t<=0){J.ph='leave';say(`${nm()} squeezes back out of the jar.`)}}
+ else if(J.ph==='squeeze'){O.tx=J.x;O.ty=J.y-12;if(Math.hypot(O.tx-O.x,O.ty-O.y)<5){J.ph='inside';J.t=rnd(5,7);say(`${nm()} squeezes into the jar and makes himself at home.`)}}
+ else if(J.ph==='inside'){O.tx=J.x;O.ty=J.y-12;J.t-=dt;if(J.t<=0){J.ph='leave';say(`${nm()} squeezes back out of the jar.`)}}
  else if(J.ph==='leave'){O.tx=J.x;O.ty=jt-50;if(O.y<jt-40){J.ph='fade';O.mode='idle';O.timer=1}}
 }
 function updJar(dt,f){const J=jar;if(!J)return;
@@ -405,10 +405,10 @@ function drawRope(){const R=rope;if(!R)return;const k=R.fade,c=rgbf([206,172,112
  let x1,y1,x0=R.ax,y0=R.ay,sag;
  if(R.ph==='drop'||R.ph==='wait'){x0=x1=R.x;y0=-2;y1=R.ey;sag=0}
  else{[x1,y1]=wolfMouth();x1-=O.dir*2;sag=R.ph==='pull'?3:12}
- const N=18,len=Math.hypot(x0-x1,y0-y1);let px=x1,py=y1;
- for(let i=1;i<=N;i++){const u=i/N,x=x1+(x0-x1)*u,y=y1+(y0-y1)*u+sag*Math.sin(Math.PI*u);g.drawLine(px,py,x,y,c);g.drawLine(px,py+1,x,y+1,cd);
-  if(((u*len+R.scroll)%11+11)%11<len/N)g.fillRect(x-1,y-1,2,3,cd);px=x;py=y}
- if(R.ph==='drop'||R.ph==='wait')g.fillCircle(x1,y1+1,2.5,c);
+ const N=18,len=Math.hypot(x0-x1,y0-y1),vert=Math.abs(x0-x1)<Math.abs(y0-y1),OX=vert?[-1,0,1,2]:[0,0,0,0],OY=vert?[0,0,0,0]:[-1,0,1,2],RC=[rgbf([236,206,150],k),c,c,cd];let px=x1,py=y1;
+ for(let i=1;i<=N;i++){const u=i/N,x=x1+(x0-x1)*u,y=y1+(y0-y1)*u+sag*Math.sin(Math.PI*u);for(let q=0;q<4;q++)g.drawLine(px+OX[q],py+OY[q],x+OX[q],y+OY[q],RC[q]);
+  if(((u*len+R.scroll)%11+11)%11<len/N)g.fillRect(x-1,y-1,3,4,cd);px=x;py=y}
+ if(R.ph==='drop'||R.ph==='wait')g.fillCircle(x1,y1+1,3.5,c);
 }
 
 // ---------- paddling pool (Spike, Feed and Play together): a little pool with an inflatable flamingo ----------
@@ -588,13 +588,13 @@ function octoAI(dt,f){
  if(mv&&Math.abs(O.rot-rotT)<.35){const th=Math.max(0,Math.sin(O.pulse))**2*({startled:1.9,panic:1.7,pounce:2,stalk:.5,hunt:.85,play:.8}[O.mode]||.55);O.vx+=dx/d*th*f;O.vy+=dy/d*th*f}
  // hiding: pinned to the spot, no drift
  if(O.mode==='camo'&&O.camoK>0){O.vx=O.vy=0;O.x+=(O.spot.x-O.x)*Math.min(1,.08*f);O.y+=(O.spot.y-O.y)*Math.min(1,.08*f)}
- else if(O.mode==='jar'&&jar&&jar.ph==='inside'){O.vx=O.vy=0;O.x+=(jar.x-O.x)*Math.min(1,.1*f);O.y+=(jar.y-24-O.y)*Math.min(1,.1*f)}
+ else if(O.mode==='jar'&&jar&&jar.ph==='inside'){O.vx=O.vy=0;O.x+=(jar.x-O.x)*Math.min(1,.1*f);O.y+=(jar.y-12-O.y)*Math.min(1,.1*f)}
  else if(O.mode==='wall'&&O.wallK>0){O.vx=O.vy=0;O.x+=((O.wallS<0?30:290)-O.x)*Math.min(1,.08*f);O.y+=(O.wallY-O.y)*Math.min(1,.05*f)}
  else O.vy+=Math.sin(t*1.6)*.012*f*(O.mode==='sleep'?.3:1);
  const dr=Math.pow(settle?.8:.9,f);O.vx*=dr;O.vy*=dr;O.x+=O.vx*f;O.y+=O.vy*f;
  if(settle){const e=Math.min(1,.03*f);O.x+=dx*e;O.y+=dy*e}
  if(O.x<30){O.x=30;O.vx=0}if(O.x>290){O.x=290;O.vx=0}if(O.y<38){O.y=38;O.vy=0}
- O.crabEat=Math.max(0,(O.crabEat||0)-dt);const ymax=O.mode==='pounce'||O.crabEat>0||O.mode==='camo'||O.mode==='jar'?212:182;
+ O.crabEat=Math.max(0,(O.crabEat||0)-dt);const ymax=O.mode==='jar'?224:O.mode==='pounce'||O.crabEat>0||O.mode==='camo'?212:182;
  if(O.y>ymax){O.y+=(ymax-O.y)*Math.min(1,.12*f);O.vy=Math.min(O.vy,0)}
  O.sw+=(((Math.hypot(O.vx,O.vy)>.35||mv&&O.mode!=='stalk')&&!octoBedded()&&O.mode!=='pounce'?1:0)-O.sw)*Math.min(1,dt*3);
  if(Math.hypot(O.vx,O.vy)>.25)O.hd=Math.atan2(-O.vy,-O.vx);
@@ -664,7 +664,7 @@ function wolfAI(dt,f){
  // tug of war: the far end yanks him toward the edge, he digs in and drags it back, and slowly wins ground
  if(O.mode==='tug'&&rope&&rope.ph==='pull'){const R=rope,el=10-R.t,ox=O.x;O.x=clamp(R.base+R.side*((9*Math.sin(el*1.9)+5*Math.sin(el*4.7+1))*R.k-el*2.2),50,270);O.vx=(O.x-ox)/Math.max(f,.01);O.dir=R.side;R.scroll+=O.x-ox}
  if(O.x<50){O.x=50;O.vx=0}if(O.x>270){O.x=270;O.vx=0}
- if(Math.abs(O.vx)>.15&&O.mode!=='startled'&&O.mode!=='tug')O.dir=sgn(O.vx);
+ if(Math.abs(O.vx)>.15&&O.mode!=='startled'&&!(O.mode==='tug'&&rope&&rope.ph==='pull'))O.dir=sgn(O.vx); // walks round to the rope facing forward, then turns to grab it
  O.walk+=Math.abs(O.vx)*.2*f;
  if(O.jy>0||O.jvy>0){O.jy+=O.jvy*f;O.jvy-=.25*f;if(O.jy<=0){O.jy=0;O.jvy=0}}
  O.idleT=O.mode==='idle'&&Math.abs(O.vx)<.1?O.idleT+dt:0;
@@ -768,13 +768,24 @@ function solveArm(A,bx,by,txp,typ){
   for(let j=1;j<=NJ;j++){const a=P[j],b=P[j-1],d=Math.hypot(a.x-b.x,a.y-b.y)||1;a.x=b.x+(a.x-b.x)/d*SL;a.y=b.y+(a.y-b.y)/d*SL}
  }
 }
+// on the glass each arm runs out to the wall and then lies flat along it, half spreading up and half down
+function hugWall(A,i,bx,by,ph){const P=A.p,u=O.wallS<0?i/7:(7-i)/7,v=(u-.5)*2,dv=v<0?-1:1,inw=O.wallS<0?1:-1,
+ cx=(O.wallS<0?3:317)+inw*((1-Math.abs(v))*4+(i%2)*3),cy=by+v*28,h=Math.hypot(cx-bx,cy-by)||1;
+ for(let j=0;j<=NJ;j++){const s=j*SL;let x,y;
+  if(s<=h){const q=s/h;x=bx+(cx-bx)*q;y=by+(cy-by)*q}
+  else{const e=s-h;x=cx+inw*1.2*Math.sin(e*.25+t*1.3+ph);y=cy+dv*e}
+  y=clamp(y,4,GY-4);P[j].x+=(x-P[j].x)*O.wallK;P[j].y+=(y-P[j].y)*O.wallK}
+ A.tip.x=P[NJ].x;A.tip.y=P[NJ].y}
 function updArms(dt){
  const sl=octoBedded(),len=NJ*SL,sw=sl?0:O.sw,flare=.75+.55*Math.cos(O.pulse);
  const fd=nearest(food),ty=nearest(toys),grab=O.mode==='pounce'&&crab,wrap=O.crabEat>0;
+ // squeezing into the jar: he narrows as he pushes through the mouth, and stays narrow inside
+ {const J=jar,sq=O.mode==='jar'&&J&&/squeeze|inside|leave/.test(J.ph)?clamp((O.y-(J.y-JAR_H-30))/26,0,1):0;O.qz=(O.qz||0)+(sq-(O.qz||0))*Math.min(1,dt*4)}
+ const qx=1-.42*O.qz,qy=1-.18*O.qz;
  ARMS.forEach((A,i)=>{
-  const k=i-3.5,cs=k<0?1:-1,ph=A.ph,cr=Math.cos(O.rot||0),sr=Math.sin(O.rot||0),bx=O.x+k*2.6*cr-11*sr,by=O.y+k*2.6*sr+11*cr;
+  const k=i-3.5,cs=k<0?1:-1,ph=A.ph,cr=Math.cos(O.rot||0),sr=Math.sin(O.rot||0),bx=O.x+k*2.6*qx*cr-11*qy*sr,by=O.y+k*2.6*qx*sr+11*qy*cr;
   let ang,dist;
-  const inJar=O.mode==='jar'&&jar&&(jar.ph==='inside'||(jar.ph==='squeeze'&&Math.hypot(jar.x-O.x,jar.y-24-O.y)<30));
+  const inJar=O.mode==='jar'&&jar&&(jar.ph==='inside'||(jar.ph==='squeeze'&&Math.hypot(jar.x-O.x,jar.y-12-O.y)<30));
   if(sl||inJar||O.mode==='panic'||(O.mode==='camo'&&O.camoK>.3)){ang=Math.PI/2-k*.5+cs*.6;dist=len*(.35+(O.mode==='camo'?0:.05)*Math.sin(t*.8+ph))}
   else{
    // wandering exploration: slow drift plus a quicker probe, ranging from down to sideways and up
@@ -795,11 +806,12 @@ function updArms(dt){
   let fast=false;
   if(O.mode==='jar'&&jar){const J=jar,jt=J.y-JAR_H;
    if(J.ph==='twist'){const sd=i<4?-1:1,lt=jt-5-J.lidUp,lw=JAR_W-6;fast=true;
-    if(i<2||i>5){txp=J.x+sd*(JAR_W/2+1.5+1.2*Math.sin(t*1.5+ph));typ=jt+(i===0||i===7?30:15)+2*Math.sin(t*1.1+ph)}
-    else if(J.prog<=.45){txp=J.x+(i-3.5)*8+6*Math.sin(t*2.3+ph);typ=lt+2-5*Math.max(0,Math.sin(t*4+ph*2))}
-    else{const c=((J.lidA/6.43+(i-2)*.25)%1+1)%1; // grip the lid's face and drag it round with the ridges, let go, reach back
+    if(i<2||i>5){txp=J.x+sd*(JAR_W/2+1.5+1.2*Math.sin(t*1.5+ph));typ=jt+(i===0||i===7?28:14)+2*Math.sin(t*1.1+ph)}
+    else if(J.prog<=.45){txp=J.x+(i-3.5)*5+4*Math.sin(t*2.3+ph);typ=lt+2-5*Math.max(0,Math.sin(t*4+ph*2))}
+    else{const c=((J.lidA/3.57+(i-2)*.25)%1+1)%1; // grip the lid's face and drag it round with the ridges, let go, reach back
      if(c<.7){txp=J.x-lw/2+2+c/.7*(lw-4);typ=lt+3}else{const u=(c-.7)/.3;txp=J.x+lw/2-2-u*(lw-4);typ=lt-3-4*Math.sin(Math.PI*u)}}}
-   else if(J.ph==='reach'&&i===3){if(J.held){txp=O.x+2;typ=O.y+10}else{const p=shrimpPos();txp=p.x;typ=p.y}}}
+   else if(J.ph==='reach'&&i===3){if(J.held){txp=O.x+2;typ=O.y+10}else{const p=shrimpPos();txp=p.x;typ=p.y}}
+   if(inJar){txp=J.x+(i-3.5)*3+1.5*Math.sin(t+ph);typ=J.y-3-(i%3)*5}}
   const goal=(i===3||i===4)?(fd||ty):null;
   if(goal&&!sl&&sw<.5&&Math.hypot(goal.x-bx,goal.y-by)<len*.95){txp=goal.x;typ=goal.y}
   // swimming: all arms move as one, fanned behind the body, opening on the refill and snapping shut on the jet
@@ -811,6 +823,8 @@ function updArms(dt){
   const kk=Math.min(1,dt*(grab||fast?14:A.dart>0&&sw<.2?9:sl?1.5:3.5+sw*7));
   A.tip.x+=(txp-A.tip.x)*kk;A.tip.y+=(typ-A.tip.y)*kk;
   solveArm(A,bx,by,A.tip.x,A.tip.y);
+  if(O.mode==='wall'&&O.wallK>0)hugWall(A,i,bx,by,ph);
+  if(inJar){const J=jar,l=J.x-JAR_W/2+2,r=J.x+JAR_W/2-2;for(const p of A.p){p.x=clamp(p.x,l,r);p.y=Math.min(p.y,J.y-2)}} // all his arms packed inside the glass
  });
 }
 // colour as it was d seconds ago: a colour change starts at the mantle tip and travels
@@ -883,7 +897,7 @@ const MANTLE=[[-1,-9],[7,-11.5],[16,-12.5],[25,-10.5],[31,-5],[33,1],[30,7],[22,
 function drawOcto(){
  const c=O.col,sl=octoBedded(),x=O.x,y=O.y,m=O.mot==null?.6:O.mot;
  // offsets from the body centre, turned with the body (O.rot: 0 mantle up, +-PI mantle down)
- const rc=Math.cos(O.rot||0),rs=Math.sin(O.rot||0),RP=(dx,dy)=>[x+dx*rc-dy*rs,y+dx*rs+dy*rc];
+ const rc=Math.cos(O.rot||0),rs=Math.sin(O.rot||0),qx=1-.42*(O.qz||0),qy=1-.18*(O.qz||0),RP=(dx,dy)=>[x+(dx*rc-dy*rs)*qx,y+(dx*rs+dy*rc)*qy];
  const base=rgbf(c),shade=rgbf(c,.66),deep=rgbf(c,.45),lite=rgbf(mix(c,[236,206,180],.4));
  const blD=rgbf(c,1-.4*m),blL=rgbf(mix(c,[236,206,180],.45*m)),suck=rgbf(mix(c,[240,214,196],.45));
  // the mantle leads when swimming and sags back over the arms at rest
@@ -892,7 +906,7 @@ function drawOcto(){
  let df=((O.hd+Math.PI)-still+Math.PI*3)%TAU-Math.PI;df=clamp(df,-.7,.7);O.ma=(O.ma||0)+(df*(O.sw||0)-(O.ma||0))*.15;const ax=still+O.ma;
  const breathe=1+.06*(1-hid*.85)*Math.sin(t*(sl?1.2:2.6)),jet=1-.18*Math.max(0,Math.sin(O.pulse))*(O.sw||0);
  const[hx,hy]=RP(0,-3),ca=Math.cos(ax),sa=Math.sin(ax);
- const M=(u,v)=>{const uu=u*(1+(1-jet)*.5),vv=v*breathe*jet;return[hx+ca*uu-sa*vv,hy+sa*uu+ca*vv]};
+ const M=(u,v)=>{const uu=u*(1+(1-jet)*.5),vv=v*breathe*jet;return[hx+(ca*uu-sa*vv)*qx,hy+(sa*uu+ca*vv)*qy]};
  for(const i of[1,3,5,7])arm(i,1,0);
  const ch=colAt(RIPPLE_HEAD),hb=rgbf(ch),hs=rgbf(ch,.66),hd=rgbf(ch,.45),hl=rgbf(mix(ch,[236,206,180],.4));
  // web between the arm bases
@@ -910,11 +924,11 @@ function drawOcto(){
  for(const p of PAP){const[px,py]=M(p.u,p.v);g.drawPixel(px,py,lite);g.drawPixel(px,py+1,deep)}
  {const[px,py]=M(18,-6);g.fillEllipse(px,py,2,1,lite)}
  // head with raised eye bumps and the siphon
- {const[a1,a2]=RP(0,3),[b1,b2]=RP(0,2);g.fillEllipse(a1,a2,11,8,hs);g.fillEllipse(b1,b2,10,6.5,hb)}
+ {const[a1,a2]=RP(0,3),[b1,b2]=RP(0,2);g.fillEllipse(a1,a2,11*qx,8*qy,hs);g.fillEllipse(b1,b2,10*qx,6.5*qy,hb)}
  const sd=O.lx>=0?1:-1;{const[a1,a2]=RP(sd*11,6),[b1,b2]=RP(sd*12,6);g.fillEllipse(a1,a2,3,2,hd);g.fillEllipse(b1,b2,1.5,1,hs)}
  const sc=O.mode==='startled'||O.mode==='panic',hungry=S.full<25&&!sl;
  for(const s of[-1,1]){const[ex,ey]=RP(s*8,-1);
-  g.fillEllipse(ex,ey-1,5.5,5,hb);g.fillEllipse(ex,ey-3,4,2,hl);
+  g.fillEllipse(ex,ey-1,5.5*qx,5*qy,hb);g.fillEllipse(ex,ey-3,4*qx,2,hl);
   if(sl||O.bl>0){g.drawLine(ex-3,ey,ex+3,ey,hd);continue}
   g.fillEllipse(ex,ey,sc?4.2:3.6,sc?3.6:3,rgb(212,168,72));
   const pw=sc?2:4.5,ph2=sc?1:1.6;g.fillRect(ex-pw/2+O.lx*.8,ey-ph2/2,pw,ph2,rgb(12,8,8));
@@ -1327,7 +1341,10 @@ function drawDragon(){
  const LF=leg(1,ph+Math.PI,1),LH=leg(0,ph,1),NF=leg(1,ph,0),NH=leg(0,ph+Math.PI,0);
  group([{pts:LF.pts,c:far},{pts:LH.pts,c:far}],oc);toes(LF,oc);toes(LH,oc);
  const tw=Math.sin(t*1.1)*1.6*(sl?.25:1)+(st?-3:0);
- const TP=[[-15,-6.5*Lb-sway],[-24,-4.8*Lb],[-33,-3.3],[-42,-2.3],[-51,-1.7],[-59,-2.4-tw]].map(q=>P(...q)),TW=[13,10,7.4,5,3,1.5];
+ // in the paddling pool he curls his tail round under the water, so none of it pokes out past the rim
+ O.tc=(O.tc||0)+((pool&&(pool.ph==='splash'||(pool.ph==='hop'&&Math.abs(O.x-pool.x)<30))?1:0)-(O.tc||0))*.12;
+ const TC=[[-15,-6.5],[-23,-4.5],[-29,-2.6],[-30,-.9],[-24,-.6],[-17,-1.4]]; // a loop that stays behind the pool's front wall
+ const TP=[[-15,-6.5*Lb-sway],[-24,-4.8*Lb],[-33,-3.3],[-42,-2.3],[-51,-1.7],[-59,-2.4-tw]].map((q,j)=>P(q[0]+(TC[j][0]-q[0])*O.tc,q[1]+(TC[j][1]-q[1])*O.tc)),TW=[13,10,7.4,5,3,1.5];
  let ha=-.04;if(sl)ha=.14;else if(st)ha=-.2;else if(bask)ha=-.3;else if(O.aim!=null&&(O.mode==='play'||O.tongue>0))ha=O.aim;else if(O.mode==='hunt')ha=.06;
  if(!sl)ha+=Math.sin(t*.9)*.03;
  const hb=[19+(O.tongue>0?3:0),-10*Lf-sway-bob],hc=Math.cos(ha),hs=Math.sin(ha);
