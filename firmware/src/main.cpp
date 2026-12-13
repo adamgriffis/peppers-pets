@@ -2,11 +2,13 @@
 // The pet logic and drawing mirror the web emulator in ../emulator/index.html.
 #include <Arduino.h>
 #include <Preferences.h>
+#include <rom/rtc.h>
 #include "config.h"
 #include "display.h"
 #include "gfx.h"
 #include "assets.h"
 #include "world.h"
+#include "audio.h"
 
 // The scenes build 1.3 KB Poly objects on the stack; the default 8 KB loop stack
 // overflowed in the desert scene. 32 KB leaves plenty of headroom.
@@ -17,6 +19,12 @@ static LGFX* lcd = nullptr;
 static LGFX_Sprite* frame = nullptr;
 static bool mirror = DEFAULT_MIRROR, invertPanel = LCD_INVERT_DEFAULT;
 static uint32_t lastSave = 0;
+static int bootReason = 0, bootRtcReason = 0;
+// The RST button reports the same reset reason as plugging in power (POWERON). RTC memory
+// keeps its contents through an RST press, because the chip never loses power, but holds
+// garbage after a real power-up. So a POWERON boot that finds this marker was an RST press.
+#define RST_MAGIC 0x50E77E75u
+RTC_NOINIT_ATTR static uint32_t rstMagic;
 
 // ---------- saved settings and stats (NVS) ----------
 static void save() {
@@ -29,6 +37,8 @@ static void save() {
   prefs.putBool("hud", hudOn);
   prefs.putBool("caption", captionOn);
   prefs.putFloat("tscale", timeScale);
+  prefs.putBool("sound", soundOn);
+  prefs.putFloat("volume", volume);
   prefs.putBytes("stats", pets, sizeof pets);
   prefs.end();
   lastSave = millis();
@@ -43,12 +53,13 @@ static void load() {
     hudOn = prefs.getBool("hud", DEFAULT_HUD);
     captionOn = prefs.getBool("caption", DEFAULT_CAPTION);
     timeScale = prefs.getFloat("tscale", DEFAULT_TIME_SCALE);
+    soundOn = prefs.getBool("sound", true);
+    volume = prefs.getFloat("volume", 1);
     if (prefs.getBytesLength("stats") == sizeof pets) prefs.getBytes("stats", pets, sizeof pets);
   } else kind = (PetKind)DEFAULT_PET;
   prefs.end();
 }
 
-void playHowl() {}  // the board has a speaker amp (ES8311 + FM8002E); sound is not wired up yet
 
 // ---------- frame push on core 0 ----------
 // Drawing (core 1) and the SPI push (~31 ms at 40 MHz) run at the same time: each frame is
@@ -103,7 +114,8 @@ static void pollButtons() {
 static void help() {
   Serial.println(F("Commands: f feed, p play, t pet, l lights, c crab, n next pet,\n"
                    "  m mirror, v hologram/screen art, i invert colours, h meters, k captions,\n"
-                   "  s pet time 1x/10x/60x, r reset pet, ? this help"));
+                   "  s pet time 1x/10x/60x, r reset pet, a sound on/off, b test crunch,\n"
+                   "  w test howl, + / - volume, R last reset reason, ? this help"));
 }
 static void pollSerial() {
   while (Serial.available()) {
@@ -122,6 +134,12 @@ static void pollSerial() {
       case 'k': captionOn = !captionOn; save(); break;
       case 's': timeScale = timeScale < 5 ? 10 : timeScale < 30 ? 60 : 1; Serial.printf("Pet time %gx\n", timeScale); save(); break;
       case 'r': resetPet(); save(); break;
+      case 'a': soundOn = !soundOn; Serial.printf("Sound %s\n", soundOn ? "on" : "off"); save(); break;
+      case 'b': crunch(1); Serial.println("Crunch"); break;
+      case 'w': playHowl(); Serial.println("Howl"); break;
+      case '+': volume = min(4.f, volume * 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
+      case '-': volume = max(.05f, volume / 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
+      case 'R': Serial.printf("Last reset reason %d (rtc %d)\n", bootReason, bootRtcReason); break;
       case '?': help(); break;
       default: break;
     }
@@ -132,7 +150,12 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   Serial.println("\nPeppers Pets");
+  bootReason = (int)esp_reset_reason(); bootRtcReason = (int)rtc_get_reset_reason(0);
+  Serial.printf("Reset reason %d (rtc %d)\n", bootReason, bootRtcReason);
   load();
+  bool rstPressed = bootRtcReason == POWERON_RESET && rstMagic == RST_MAGIC;
+  rstMagic = RST_MAGIC;
+  if (rstPressed) { kind = (PetKind)((kind + 1) % 3); Serial.println("RST pressed: next pet"); }
   for (auto& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   delay(5);
   // A button held (or a pin pulled low by something else) at power-up would fire on its
@@ -146,6 +169,7 @@ void setup() {
   applyRotation();
   lcd->setBrightness(LCD_BRIGHTNESS);
   lcd->fillScreen(TFT_BLACK);
+  audioInit();
 
   frame = new LGFX_Sprite(lcd);
   // Internal RAM first: drawing into PSRAM roughly doubled the draw time. Fall back to PSRAM.
@@ -170,6 +194,7 @@ void setup() {
   } else Serial.println("No PSRAM for the send buffer: pushing on the main loop");
   loadAssets();
   worldInit();
+  if (rstPressed) save();
   help();
   Serial.printf("Free heap %u, free PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 }

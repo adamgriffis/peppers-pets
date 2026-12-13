@@ -163,16 +163,57 @@ void armsUpdate(float dt) {
 // colour as it was d seconds ago, so a change travels from the mantle down each arm
 static Col colAt(float d) {
   if (!hist.n) return O.col;
-  for (int n = hist.n - 1; n >= 0; n--) if (t - hist.t[n] >= d) return hist.c[n];
+  for (int n = hist.n - 1; n >= 0; n--) if (t - hist.t[n] >= d) {
+    if (n + 1 < hist.n) {  // blend between samples so the wave front moves smoothly
+      float span = hist.t[n + 1] - hist.t[n], k = span > 0 ? (t - d - hist.t[n]) / span : 0;
+      return mix(hist.c[n], hist.c[n + 1], clampf(k, 0, 1));
+    }
+    return hist.c[n];
+  }
   return hist.c[0];
+}
+// The colour wave: mantle tip at 0 s, mantle base and head at RIPPLE_HEAD s, then the web
+// and down the arms, reaching the arm tips at RIPPLE_TIP s.
+#define RIPPLE_HEAD .45f
+#define RIPPLE_TIP 1.5f
+static float mantleDelay(float u) { return clampf((33 - u) / 34, 0, 1) * RIPPLE_HEAD; }
+// The part of a polygon (in mantle coordinates) with ua <= x <= ub (Sutherland-Hodgman, two edges).
+static Poly clipU(const Poly& p, float ua, float ub) {
+  Poly a, b;
+  for (int i = 0; i < p.n; i++) {
+    int j = (i + 1) % p.n; float x0 = p.x[i], y0 = p.y[i], x1 = p.x[j], y1 = p.y[j];
+    bool in0 = x0 >= ua, in1 = x1 >= ua;
+    if (in0) a.add(x0, y0);
+    if (in0 != in1) { float k = (ua - x0) / (x1 - x0); a.add(ua, y0 + (y1 - y0) * k); }
+  }
+  for (int i = 0; i < a.n; i++) {
+    int j = (i + 1) % a.n; float x0 = a.x[i], y0 = a.y[i], x1 = a.x[j], y1 = a.y[j];
+    bool in0 = x0 <= ub, in1 = x1 <= ub;
+    if (in0) b.add(x0, y0);
+    if (in0 != in1) { float k = (ub - x0) / (x1 - x0); b.add(ub, y0 + (y1 - y0) * k); }
+  }
+  return b;
 }
 static void arm(int i, bool back, uint16_t suck, bool hasSuck) {
   Arm& A = ARMS[i]; Pt* P = A.p; float cs = i < 4 ? 1 : -1; if (!A.init) return;
-  auto cj = [&](int j) { Col a = colAt(.3f + (float)j / NJ * .6f); if (back) a = mix(a, {30, 10, 10}, .3f); return mix(a, mix(a, {214, 150, 120}, .35f), (float)j / NJ); };
-  g.fillCircle(P[0].x, P[0].y, 4, rgbf(cj(0)));
-  for (int j = 1; j <= NJ; j++) g.fillCircle(P[j].x, P[j].y, max(1.f, 4.2f - j * .21f), rgbf(cj(j)));
+  auto cj = [&](int j) { Col a = colAt(RIPPLE_HEAD + .15f + (float)j / NJ * (RIPPLE_TIP - RIPPLE_HEAD - .15f)); if (back) a = mix(a, {30, 10, 10}, .3f); return mix(a, mix(a, {214, 150, 120}, .35f), (float)j / NJ); };
+  // Smooth taper: one quad per segment with float widths and shared joint normals. (Circles
+  // were rounded to whole-pixel radii, so the arm looked even until it suddenly thinned.)
+  auto rad = [](int j) { return .55f + 3.75f * powf(1 - (float)j / NJ, 1.15f); };
+  float nx[NJ + 1], ny[NJ + 1];
+  for (int j = 0; j <= NJ; j++) {
+    Pt a = P[max(0, j - 1)], b = P[min(NJ, j + 1)]; float dx = b.x - a.x, dy = b.y - a.y, l = hypotf(dx, dy);
+    if (l == 0) l = 1; nx[j] = -dy / l; ny[j] = dx / l;
+  }
+  g.fillCircle(P[0].x, P[0].y, rad(0), rgbf(cj(0)));
+  for (int j = 1; j <= NJ; j++) {
+    float r0 = rad(j - 1), r1 = rad(j); Poly q;
+    q.add(P[j - 1].x + nx[j - 1] * r0, P[j - 1].y + ny[j - 1] * r0); q.add(P[j].x + nx[j] * r1, P[j].y + ny[j] * r1);
+    q.add(P[j].x - nx[j] * r1, P[j].y - ny[j] * r1); q.add(P[j - 1].x - nx[j - 1] * r0, P[j - 1].y - ny[j - 1] * r0);
+    g.fillPolygon(q, rgbf(cj(j)));
+  }
   if (hasSuck) for (int j = 2; j < 12; j += 2) {
-    Pt a = P[j], b = P[j - 1]; float dx = (a.x - b.x) / SL, dy = (a.y - b.y) / SL, r = max(1.f, 4.2f - j * .21f), ox = -dy * cs * r * .75f, oy = dx * cs * r * .75f;
+    Pt a = P[j], b = P[j - 1]; float dx = (a.x - b.x) / SL, dy = (a.y - b.y) / SL, r = rad(j), ox = -dy * cs * r * .75f, oy = dx * cs * r * .75f;
     if (j < 8) g.fillCircle(a.x + ox, a.y + oy, 1, suck); else g.drawPixel(a.x + ox, a.y + oy, suck);
     if (j < 10) g.drawPixel(a.x + ox * .2f + dx * 1.5f, a.y + oy * .2f + dy * 1.5f, suck);
   }
@@ -234,7 +275,7 @@ static void drawOcto() {
   float hx = x, hy = y - 3, ca = cosf(ax), sa = sinf(ax);
   auto M = [&](float u, float v) { float uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet; return Pt{hx + ca * uu - sa * vv, hy + sa * uu + ca * vv}; };
   for (int i : {1, 3, 5, 7}) arm(i, true, 0, false);
-  Col ch = colAt(.28f); uint16_t hb = rgbf(ch), hs = rgbf(ch, .66f), hd = rgbf(ch, .45f), hl = rgbf(mix(ch, {236, 206, 180}, .4f));
+  Col ch = colAt(RIPPLE_HEAD); uint16_t hb = rgbf(ch), hs = rgbf(ch, .66f), hd = rgbf(ch, .45f), hl = rgbf(mix(ch, {236, 206, 180}, .4f));
   // web between the arm bases
   Pt web[10]; int wn = 0;
   for (int i = 0; i < 8; i++) if (ARMS[i].init) web[wn++] = ARMS[i].p[4];
@@ -242,12 +283,22 @@ static void drawOcto() {
   if (wn == 10) {
     float an[10]; for (int i = 0; i < 10; i++) an[i] = atan2f(web[i].y - y - 9, web[i].x - x);
     for (int i = 1; i < 10; i++) for (int j = i; j > 0 && an[j - 1] > an[j]; j--) { std::swap(an[j - 1], an[j]); std::swap(web[j - 1], web[j]); }
-    Poly wp; for (auto& p : web) wp.add(p.x, p.y); g.fillPolygon(wp, rgbf(colAt(.34f), .66f));
+    Poly wp; for (auto& p : web) wp.add(p.x, p.y); g.fillPolygon(wp, rgbf(colAt(RIPPLE_HEAD + .1f), .66f));
   }
-  Poly mo = spl(MANTLE, 11); for (int i = 0; i < mo.n; i++) { Pt q = M(mo.x[i], mo.y[i]); mo.x[i] = q.x; mo.y[i] = q.y; } g.fillPolygon(mo, shade);
+  // The mantle is filled in bands along its length, each in the colour of a moment ago,
+  // so a colour change starts at the mantle tip (u = 33) and sweeps toward the head.
+  Poly mo = spl(MANTLE, 11);
   Pt mi[11]; for (int i = 0; i < 11; i++) mi[i] = {MANTLE[i].x * .94f + 1, MANTLE[i].y * .82f - 1.4f};
-  Poly mp = spl(mi, 11); for (int i = 0; i < mp.n; i++) { Pt q = M(mp.x[i], mp.y[i]); mp.x[i] = q.x; mp.y[i] = q.y; } g.fillPolygon(mp, base);
-  for (auto& b : MOT) { Pt q = M(b.u, b.v); Col cb = colAt(.03f + (33 - b.u) / 33 * .24f); g.fillCircle(q.x, q.y, b.r, b.l ? rgbf(mix(cb, {236, 206, 180}, .45f * m)) : rgbf(cb, 1 - .4f * m)); }
+  Poly mp = spl(mi, 11);
+  const int NB = 7; const float U0 = -2, U1 = 34;
+  for (int pass = 0; pass < 2; pass++) for (int b = 0; b < NB; b++) {
+    float ua = U0 + (U1 - U0) * b / NB, ub = U0 + (U1 - U0) * (b + 1) / NB + .6f;  // slight overlap, no seams
+    Poly band = clipU(pass ? mp : mo, ua, ub); if (band.n < 3) continue;
+    for (int i = 0; i < band.n; i++) { Pt q = M(band.x[i], band.y[i]); band.x[i] = q.x; band.y[i] = q.y; }
+    Col cb = colAt(mantleDelay((ua + ub) / 2));
+    g.fillPolygon(band, pass ? rgbf(cb) : rgbf(cb, .66f));
+  }
+  for (auto& b : MOT) { Pt q = M(b.u, b.v); Col cb = colAt(mantleDelay(b.u)); g.fillCircle(q.x, q.y, b.r, b.l ? rgbf(mix(cb, {236, 206, 180}, .45f * m)) : rgbf(cb, 1 - .4f * m)); }
   if (O.mode == M_STALK || O.mode == M_POUNCE) { float u = fmodf(t * 40, 40) - 4; for (float v : {-8.f, -3.f, 2.f, 7.f}) { Pt q = M(u, v); g.fillCircle(q.x, q.y, 2.5f, deep); } }
   for (auto& p : PAP) { Pt q = M(p.x, p.y); g.drawPixel(q.x, q.y, lite); g.drawPixel(q.x, q.y + 1, deep); }
   { Pt q = M(18, -6); g.fillEllipse(q.x, q.y, 2, 1, lite); }
