@@ -20,11 +20,12 @@ static LGFX_Sprite* frame = nullptr;
 static bool mirror = DEFAULT_MIRROR, invertPanel = LCD_INVERT_DEFAULT;
 static uint32_t lastSave = 0;
 static int bootReason = 0, bootRtcReason = 0;
-// The RST button reports the same reset reason as plugging in power (POWERON). RTC memory
-// keeps its contents through an RST press, because the chip never loses power, but holds
-// garbage after a real power-up. So a POWERON boot that finds this marker was an RST press.
-#define RST_MAGIC 0x50E77E75u
-RTC_NOINIT_ATTR static uint32_t rstMagic;
+// Double-tap RST to change pets. The RST button reports the same reset reason as plugging in
+// power, and it clears all RAM (RTC memory too, tested on the board), so one press cannot be told
+// from a power-up. Instead a flag in flash is set at each power-on boot and cleared once the board
+// has run for DOUBLE_RST_MS: a power-on boot that still finds it set came within that window.
+#define DOUBLE_RST_MS 2500
+static bool quickFlag = false, quickPending = false;
 
 // ---------- saved settings and stats (NVS) ----------
 static void save() {
@@ -139,7 +140,7 @@ static void pollSerial() {
       case 'w': playHowl(); Serial.println("Howl"); break;
       case '+': volume = min(4.f, volume * 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
       case '-': volume = max(.05f, volume / 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
-      case 'R': Serial.printf("Last reset reason %d (rtc %d)\n", bootReason, bootRtcReason); break;
+      case 'R': Serial.printf("Last reset reason %d (rtc %d), quick flag %d\n", bootReason, bootRtcReason, quickFlag); break;
       case '?': help(); break;
       default: break;
     }
@@ -153,9 +154,13 @@ void setup() {
   bootReason = (int)esp_reset_reason(); bootRtcReason = (int)rtc_get_reset_reason(0);
   Serial.printf("Reset reason %d (rtc %d)\n", bootReason, bootRtcReason);
   load();
-  bool rstPressed = bootRtcReason == POWERON_RESET && rstMagic == RST_MAGIC;
-  rstMagic = RST_MAGIC;
-  if (rstPressed) { kind = (PetKind)((kind + 1) % 3); Serial.println("RST pressed: next pet"); }
+  bool rstPressed = false;
+  if (bootRtcReason == POWERON_RESET) {
+    prefs.begin("pets", false); quickFlag = prefs.getBool("quick", false); rstPressed = quickFlag;
+    prefs.putBool("quick", !rstPressed); prefs.end();  // after a double-tap, the next press starts over
+    quickPending = !rstPressed;
+  }
+  if (rstPressed) { kind = (PetKind)((kind + 1) % 3); Serial.println("RST double-tap: next pet"); }
   for (auto& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   delay(5);
   // A button held (or a pin pulled low by something else) at power-up would fire on its
@@ -201,6 +206,7 @@ void setup() {
 
 void loop() {
   static uint32_t last = micros(), fpsT = 0; static int fpsN = 0; static bool touching = false;
+  if (quickPending && millis() > DOUBLE_RST_MS) { quickPending = false; prefs.begin("pets", false); prefs.putBool("quick", false); prefs.end(); }
   pollButtons();
   pollSerial();
 #if TOUCH_ENABLED
