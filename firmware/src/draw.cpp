@@ -132,11 +132,11 @@ void armsUpdate(float dt) {
   int fd = -1, ty = -1; float bd = 1e9f;
   for (int i = 0; i < food.n; i++) { float d = hypotf(food[i].x - O.x, food[i].y - O.y); if (d < bd) { bd = d; fd = i; } }
   bd = 1e9f; for (int i = 0; i < toys.n; i++) { float d = hypotf(toys[i].x - O.x, toys[i].y - O.y); if (d < bd) { bd = d; ty = i; } }
-  bool grab = O.mode == M_POUNCE && hasCrab, wrap = O.crabEat > 0;
+  bool grab = O.mode == M_POUNCE && huntI >= 0, wrap = O.crabEat > 0;
   for (int i = 0; i < 8; i++) {
     Arm& A = ARMS[i];
     float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, cr = cosf(O.rot), sr = sinf(O.rot), bx = O.x + k * 2.6f * cr - 11 * sr, by = O.y + k * 2.6f * sr + 11 * cr, ang, dist;
-    if (sl || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
+    if (sl || O.mode == M_PANIC || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
     else {
       ang = PI / 2 - k * .32f + 1.0f * sinf(t * .41f + ph) + .45f * sinf(t * 1.13f + ph * 2.1f) - cs * .35f * max(0.f, sinf(t * .29f + ph * 3));
       dist = len * (.5f + .22f * sinf(t * .67f + ph * 1.7f));
@@ -153,7 +153,7 @@ void armsUpdate(float dt) {
     }
     // swimming: all arms move as one, fanned behind the body
     if (sw > 0) { float ta = O.hd + k * .21f * flare, dd = len * (.84f - .1f * cosf(O.pulse)), sx2 = bx + cosf(ta) * dd, sy2 = by + sinf(ta) * dd; txp += (sx2 - txp) * sw; typ += (sy2 - typ) * sw; }
-    if (grab) { txp = crab.x + k * 2.5f; typ = crab.y - 2; }
+    if (grab) { txp = crabs[huntI].x + k * 2.5f; typ = crabs[huntI].y - 2; }
     if (wrap) { txp = O.x + k * 1.6f; typ = O.y + 24; }
     if (!A.hasTip) { A.tip = {txp, typ}; A.hasTip = true; }
     float kk = min(1.f, dt * (grab ? 14 : A.dart > 0 && sw < .2f ? 9 : sl ? 1.5f : 3.5f + sw * 7));
@@ -222,8 +222,8 @@ static void arm(int i, bool back, uint16_t suck, bool hasSuck) {
 
 // ---------- crab ----------
 static const Pt CARA[10] = {{-12, 0}, {-11, -4}, {-7, -7}, {0, -8}, {7, -7}, {11, -4}, {12, 0}, {9, 3}, {0, 4.5f}, {-9, 3}};
-static void drawCrab() {
-  Crab& c = crab; float x = c.x, y = c.y;
+static void drawCrab(Crab& c) {
+  float x = c.x, y = c.y;
   bool threat = (O.mode == M_STALK || O.mode == M_POUNCE) && fabsf(c.x - O.x) < 75;
   c.def += ((threat ? 1 : 0) - c.def) * .15f; float df = c.def;
   Col B{150, 66, 38};
@@ -309,7 +309,7 @@ static void drawOcto() {
   // head with raised eye bumps and the siphon
   { Pt a = RP(0, 3), b = RP(0, 2); g.fillEllipse(a.x, a.y, 11, 8, hs); g.fillEllipse(b.x, b.y, 10, 6.5f, hb); }
   float sd = O.lx >= 0 ? 1 : -1; { Pt a = RP(sd * 11, 6), b = RP(sd * 12, 6); g.fillEllipse(a.x, a.y, 3, 2, hd); g.fillEllipse(b.x, b.y, 1.5f, 1, hs); }
-  bool sc = O.mode == M_STARTLED, hungry = S->full < 25 && !sl;
+  bool sc = O.mode == M_STARTLED || O.mode == M_PANIC, hungry = S->full < 25 && !sl;
   for (int s = -1; s <= 1; s += 2) {
     Pt ep = RP(s * 8, -1); float ex = ep.x, ey = ep.y;
     g.fillEllipse(ex, ey - 1, 5.5f, 5, hb); g.fillEllipse(ex, ey - 3, 4, 2, hl);
@@ -608,7 +608,7 @@ void draw() {
     else if (b.kind == T_BALL) { if (!b.held) drawBall(b); }
     else { g.fillCircle(b.x, b.y, b.r, rgb(10, 50, 70)); g.drawCircle(b.x, b.y, b.r, rgb(120, 235, 255)); g.drawPixel(b.x - b.r * .4f, b.y - b.r * .4f, rgb(230, 255, 255)); }
   }
-  if (hasCrab && !wolfLike()) drawCrab();
+  if (!wolfLike()) for (int i = 0; i < nCrabs; i++) drawCrab(crabs[i]);
   if (isDragon()) drawDragon();
   else if (wolfLike()) { drawSheetWolf(); for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALL && toys[i].held) drawBall(toys[i]); drawForeGrass(); }
   else { drawOcto(); camoVeil(); }

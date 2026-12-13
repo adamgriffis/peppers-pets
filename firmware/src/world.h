@@ -8,7 +8,7 @@
 #define GY 214  // ground line for the wolf and the dragon
 
 enum PetKind : uint8_t { OCTO = 0, WOLF = 1, DRAGON = 2 };
-enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE };
+enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC };
 
 struct Stats { float full, happy, energy; };
 struct Col { float r, g, b; };
@@ -36,7 +36,7 @@ struct Spark { float x = 0, y = 0, vx = 0, vy = 0, l = 1; Col c{255, 255, 255}; 
 struct Ink { float x = 0, y = 0, r = 0, vr = 0, vx = 0, vy = 0, l = 1; };
 struct Bubble { float x = 0, y = 0, r = 1, ph = 0; };
 struct Zz { float x = 0, y = 0, l = 1; };
-struct Crab { float x, y, dir, ph, pause, spd, age, def; };
+struct Crab { float x, y, dir, ph, pause, spd, age, def, d0; };  // d0: the way it walked in
 struct CamoSpot { float x, y, s; Col c, h; bool hasH; };
 
 struct Pet {
@@ -69,10 +69,11 @@ extern Pool<Food, 12> food;
 extern Pool<Toy, 6> toys;
 extern Pool<Heart, 16> hearts;
 extern Pool<Spark, 48> sparks;
-extern Pool<Ink, 20> ink;
+extern Pool<Ink, 28> ink;
 extern Pool<Bubble, 24> bubbles;
 extern Pool<Zz, 8> zs;
-extern Crab crab; extern bool hasCrab;
+const int MAX_CRABS = 12;
+extern Crab crabs[MAX_CRABS]; extern int nCrabs, huntI;  // huntI: the crab Pip is hunting, -1 if none
 extern CamoSpot camo[6]; extern int camoN;
 extern char caption[96]; extern float msgT; extern bool captionHearts;
 
