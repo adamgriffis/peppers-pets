@@ -404,7 +404,7 @@ static void octoAI(float dt, float f) {
       float wx = O.wallS < 0 ? 30 : 290;
       if (O.wallK > 0 || (fabsf(wx - O.x) < 8 && fabsf(O.wallY - O.y) < 12)) {
         O.wallK = clampf(O.wallK + dt * 1.2f, 0, 1); O.wallT -= dt;
-        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .45f * f, 60, 170); O.tx = O.x; O.ty = O.y;
+        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .8f * f * (.2f + 1.6f * max(0.f, sinf(t * 15.7f))), 60, 170);  // moves in pulls, each time a set of arms has planted O.tx = O.x; O.ty = O.y;
       } else { O.tx = wx; O.ty = O.wallY; }
       if (O.wallT <= 0) { O.mode = M_IDLE; O.wallK = 0; O.timer = rnd(2, 4); say("%s lets go of the glass and swims off.", nm()); }
     } else {
@@ -446,7 +446,7 @@ static void octoAI(float dt, float f) {
   } else if (O.mode == M_JAR && jar.on && jar.ph == JP_INSIDE) {
     O.vx = O.vy = 0; O.x += (jar.x - O.x) * min(1.f, .1f * f); O.y += (jar.y - 12 - O.y) * min(1.f, .1f * f);
   } else if (O.mode == M_WALL && O.wallK > 0) {
-    O.vx = O.vy = 0; O.x += ((O.wallS < 0 ? 30 : 290) - O.x) * min(1.f, .08f * f); O.y += (O.wallY - O.y) * min(1.f, .05f * f);
+    O.vx = O.vy = 0; O.x += ((O.wallS < 0 ? 30 : 290) - O.x) * min(1.f, .08f * f); O.y += (O.wallY - O.y) * min(1.f, .12f * f);
   } else O.vy += sinf(t * 1.6f) * .012f * f * (O.mode == M_SLEEP ? .3f : 1);
   float dr = powf(settle ? .8f : .9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
   if (settle) { float e = min(1.f, .03f * f); O.x += dx * e; O.y += dy * e; }

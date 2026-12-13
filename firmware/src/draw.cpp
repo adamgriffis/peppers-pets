@@ -110,18 +110,26 @@ static void drawReef() {
 // ---------- octopus arms (tip-led FABRIK chains) ----------
 #define NJ 16
 #define SL 3.0f
-struct Arm { float ph; Pt p[NJ + 1]; bool init = false; Pt tip; bool hasTip = false; float dart = 0, dx = 0, dy = 0; };
+struct Arm { float ph; Pt p[NJ + 1]; bool init = false; Pt tip; bool hasTip = false; float dart = 0, dx = 0, dy = 0; bool wyOn = false; float wy = 0, wyT = 0; };
 static Arm ARMS[8];
 void armTip(int i, float& x, float& y) { x = ARMS[i].tip.x; y = ARMS[i].tip.y; }
 static bool armsReady = false;
-// on the glass each arm runs out to the wall and then lies flat along it, half spreading up and half down
-static void hugWall(Arm& A, int i, float bx, float by, float ph) {
+// on the glass each arm runs out to the wall and then lies flat along it, half spreading up and half down.
+// The tips grip the glass and stay put while the body moves; an arm that falls behind lets go, lifts and
+// plants itself again a little ahead, the two halves taking turns, so the arms walk him along
+static void hugWall(Arm& A, int i, float bx, float by, float ph, float dt) {
   float u = O.wallS < 0 ? i / 7.f : (7 - i) / 7.f, v = (u - .5f) * 2, dv = v < 0 ? -1 : 1, inw = O.wallS < 0 ? 1 : -1;
   float cx = (O.wallS < 0 ? 3 : 317) + inw * ((1 - fabsf(v)) * 4 + (i % 2) * 3), cy = by + v * 28, h = max(hypotf(cx - bx, cy - by), 1.f);
+  float run = max(1.f, NJ * SL - h), yd = cy + dv * run;
+  if (!A.wyOn || O.wallK < .05f) { A.wy = A.wyT = yd; A.wyOn = true; }
+  float mvd = sinf(t * .35f + O.wallPh) < 0 ? -1 : 1;
+  if (fabsf(A.wyT - yd) > 8 && ((int)floorf(t * 2.5f)) % 2 == i % 2) A.wyT = yd + mvd * 5;
+  A.wy += (A.wyT - A.wy) * min(1.f, dt * 9);
+  float lift = min(1.f, fabsf(A.wyT - A.wy) / 4) * 6, D = fabsf(A.wy - cy), slack = sqrtf(max(0.f, run * run - D * D)) * .5f;
   for (int j = 0; j <= NJ; j++) {
     float s = j * SL, x, y;
     if (s <= h) { float q = s / h; x = bx + (cx - bx) * q; y = by + (cy - by) * q; }
-    else { float e = s - h; x = cx + inw * 1.2f * sinf(e * .25f + t * 1.3f + ph); y = cy + dv * e; }
+    else { float q = (s - h) / run; x = cx + inw * (slack * sinf(PI * q) + lift * q + .6f * sinf(q * 6 + t * 1.3f + ph)); y = cy + (A.wy - cy) * q; }
     y = clampf(y, 4, GY - 4); A.p[j].x += (x - A.p[j].x) * O.wallK; A.p[j].y += (y - A.p[j].y) * O.wallK;
   }
   A.tip = A.p[NJ];
@@ -201,7 +209,7 @@ void armsUpdate(float dt) {
     float kk = min(1.f, dt * (grab || fast ? 14 : A.dart > 0 && sw < .2f ? 9 : sl ? 1.5f : 3.5f + sw * 7));
     A.tip.x += (txp - A.tip.x) * kk; A.tip.y += (typ - A.tip.y) * kk;
     solveArm(A, bx, by, A.tip.x, A.tip.y);
-    if (O.mode == M_WALL && O.wallK > 0) hugWall(A, i, bx, by, ph);
+    if (O.mode == M_WALL && O.wallK > 0) hugWall(A, i, bx, by, ph, dt); else A.wyOn = false;
     if (inJar) {  // all his arms packed inside the glass
       float l = jar.x - JAR_W / 2.f + 2, r = jar.x + JAR_W / 2.f - 2;
       for (int j = 0; j <= NJ; j++) { A.p[j].x = clampf(A.p[j].x, l, r); A.p[j].y = min(A.p[j].y, jar.y - 2); }
