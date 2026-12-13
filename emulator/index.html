@@ -30,7 +30,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .hb:active{transform:translateY(3px);box-shadow:0 1px 0 #0a0f18}
 .cap{font-size:13px;color:#5f7391}
 #tank{display:none;perspective:2000px;z-index:1;padding-bottom:calc(var(--s)*.22)}
-#stage.holo #dev{display:none}#stage.holo #tank{display:block;position:absolute;left:50%;top:calc(80% - var(--s)*1.17);transform:translateX(-50%);padding:0}
+#stage.holo #dev{display:none}#stage.holo #tank{display:block;position:absolute;left:50%;top:calc(80% - var(--s)*1.3);transform:translateX(-50%);padding:0}
 #room{position:absolute;inset:0;display:none;pointer-events:none}#stage.holo #room{display:block}#stage.holo{background:#03050a}
 #room i{position:absolute;display:block}
 #room .wall{inset:0 0 34% 0;background:radial-gradient(circle at 9% 28%,rgba(255,170,90,.2) 0 2.5%,transparent 6%),radial-gradient(circle at 19% 58%,rgba(90,140,255,.16) 0 2%,transparent 5%),radial-gradient(circle at 31% 18%,rgba(255,220,160,.1) 0 1.5%,transparent 4%),radial-gradient(circle at 78% 20%,rgba(255,120,160,.14) 0 3%,transparent 7%),radial-gradient(circle at 91% 50%,rgba(120,220,255,.14) 0 2%,transparent 5%),radial-gradient(circle at 70% 62%,rgba(255,200,130,.08) 0 3.5%,transparent 8%),linear-gradient(#060a14,#0b1222 70%,#131b2e);filter:blur(1.5px)}
@@ -40,14 +40,27 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #room .shine{left:50%;bottom:calc(20% - var(--s)*.34);width:calc(var(--s)*.9);height:calc(var(--s)*.22);transform:translateX(-50%);background:radial-gradient(closest-side,rgba(200,230,255,.12),transparent);filter:blur(3px)}
 @media(prefers-reduced-motion:reduce){#room .halo,#room .pool{transition:none}}
 .cube{position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d}
-.f,.pl{position:absolute;pointer-events:none}
+.f,.spl,.hl{position:absolute;pointer-events:none}
 .f{inset:0;border:1px solid rgba(190,230,255,.3);background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,0) 38%,rgba(140,210,255,.04))}
 .fr{transform:translateZ(calc(var(--s)/2))}.bk{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
 .lf{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}.rt{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}
 .tp{transform:rotateX(90deg) translateZ(calc(var(--s)/2));border-color:rgba(210,240,255,.5)}
 .bt{transform:rotateX(-90deg) translateZ(calc(var(--s)/2));background:radial-gradient(closest-side,rgba(70,170,255,.16),#070c16 85%)}
-.pl{left:0;top:100%;width:var(--s);height:calc(var(--s)*.17);background:linear-gradient(#152035,#070b14);border-top:1px solid #2b3d5c}
-.pl.fr::after{content:"";position:absolute;right:9%;top:42%;width:6px;height:6px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.cz{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;pointer-events:none;--W:calc(var(--s)*1.213);--D:calc(var(--s)*1.43);--H:calc(var(--s)*.33);--dz:calc(var(--s)*.157);--y:calc(var(--s)*.5 + var(--H)/2)}
+.cz>i{position:absolute;display:block;border:1px solid #2a313b;background:linear-gradient(#2a313b 0 11%,#11151b 12%,#090b0f)}
+.czf,.czb{width:var(--W);height:var(--H);margin:calc(var(--H)/-2) 0 0 calc(var(--W)/-2)}
+.czl,.czr{width:var(--D);height:var(--H);margin:calc(var(--H)/-2) 0 0 calc(var(--D)/-2)}
+.cz>.czt{width:var(--W);height:var(--D);margin:calc(var(--D)/-2) 0 0 calc(var(--W)/-2);background:linear-gradient(#1d232c,#151a21);pointer-events:auto;transform-style:preserve-3d}
+.czf{transform:translateY(var(--y)) translateZ(calc(var(--dz) + var(--D)/2))}
+.czb{transform:translateY(var(--y)) translateZ(var(--dz)) rotateY(180deg) translateZ(calc(var(--D)/2))}
+.czl{transform:translateY(var(--y)) translateZ(var(--dz)) rotateY(-90deg) translateZ(calc(var(--W)/2))}
+.czr{transform:translateY(var(--y)) translateZ(var(--dz)) rotateY(90deg) translateZ(calc(var(--W)/2))}
+.czt{transform:translateY(var(--y)) translateZ(var(--dz)) rotateX(90deg) translateZ(calc(var(--H)/2))}
+.kb{position:absolute;bottom:calc(var(--D)*.119 - var(--s)*.076);width:calc(var(--s)*.152);height:calc(var(--s)*.152);margin-left:calc(var(--s)*-.076);border:0;padding:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ff8a6a,#d23a1f 55%,#8a1e0c);box-shadow:0 0 0 2px #07090c;cursor:pointer;transform:translateZ(1px)}
+.kb:active{filter:brightness(.8)}.kb:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.spl{left:0;top:50%;width:var(--s);height:calc(var(--s)*1.414);margin-top:calc(var(--s)*-.707);transform:rotateX(45deg);background:linear-gradient(180deg,rgba(170,215,255,.07),rgba(170,215,255,.03));border:1px solid rgba(190,230,255,.22)}
+.hl{inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='97,97 3,97 3,3' fill='none' stroke='%2310141a' stroke-width='9'/%3E%3C/svg%3E") center/100% 100%;opacity:.9}
+.hll{transform:rotateY(-90deg) translateZ(calc(var(--s)/2 - 3px))}.hlr{transform:rotateY(90deg) translateZ(calc(var(--s)/2 - 3px)) scaleX(-1)}
 #hc{position:absolute;left:5%;top:16%;width:90%;transform:translateZ(0);cursor:pointer;opacity:.94;filter:drop-shadow(0 0 3px rgba(150,220,255,.55)) drop-shadow(0 0 14px rgba(80,150,255,.35))}
 #tip{position:absolute;left:16px;top:12px;right:16px;z-index:2;font-size:13px;color:#7f93b1;pointer-events:none}
 aside{display:flex;flex-direction:column;gap:14px}
@@ -108,8 +121,10 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <div id="tank">
   <div class="cube" id="cube">
    <div class="f bk"></div><div class="f lf"></div><div class="f rt"></div><div class="f bt"></div><div class="f tp"></div>
-   <div class="pl bk"></div><div class="pl lf"></div><div class="pl rt"></div><div class="pl fr"></div>
+   <div class="cz"><i class="czb"></i><i class="czl"></i><i class="czr"></i><i class="czf"></i><i class="czt"><button class="kb" style="left:26.2%" data-a="feed" aria-label="Feed button" title="Feed"></button><button class="kb" style="left:50%" data-a="play" aria-label="Play button" title="Play"></button><button class="kb" style="left:73.8%" data-a="lights" aria-label="Lights button" title="Lights"></button></i></div>
+   <div class="hl hll"></div><div class="hl hlr"></div>
    <canvas id="hc" width="320" height="240" aria-label="Hologram view of the pet"></canvas>
+   <div class="spl"></div>
    <div class="f fr"></div>
   </div>
  </div>
@@ -1227,7 +1242,7 @@ function post(){
 // ---------- layout + options ----------
 function layout(){
  const w=stage.clientWidth,h=stage.clientHeight;
- if(opt.view==='holo'){const s=Math.floor(Math.min(w*(w<600?.78:.56),h*.62,460));stage.style.setProperty('--s',s+'px');return}
+ if(opt.view==='holo'){const s=Math.floor(Math.min(w*(w<600?.62:.46),h*.5,400));stage.style.setProperty('--s',s+'px');return}
  let cw;
  if(opt.size==='px')cw='320px';
  else if(opt.size==='t24')cw='48.8mm';
