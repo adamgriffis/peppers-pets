@@ -153,12 +153,20 @@ void armsUpdate(float dt) {
       float ex = gx - bx, ey = gy - by, ed = hypotf(ex, ey), mx = len * .97f; if (ed > mx) { ex *= mx / ed; ey *= mx / ed; }
       txp += (bx + ex - txp) * O.wallK; typ += (by + ey - typ) * O.wallK;
     }
-    // the jar: arms pat it all over while he works it out, then grip the lid; one arm reaches in for the shrimp
+    // the jar: he sits on top with his outer arms wrapped over the rim and down the sides, while the inner arms
+    // feel out the lid, then turn it hand over hand; one arm reaches in for the shrimp
+    bool fast = false;
     if (O.mode == M_JAR && jar.on) {
-      float jt = jar.y - JAR_H, sd = i % 2 ? 1 : -1;
+      float jt = jar.y - JAR_H;
       if (jar.ph == JP_TWIST) {
-        if (jar.prog > .45f) { txp = jar.x + sd * (14 + 3 * sinf(jar.lidA + i)); typ = jt - 3 - jar.lidUp + ((i >> 1) % 2) * 2; }
-        else { txp = jar.x + sd * (23 + 2 * sinf(t * 2 + ph)); typ = jt + 8 + (i >> 1) * 10 + 6 * sinf(t * 1.7f + ph * 2); }
+        float sd = i < 4 ? -1 : 1, lt = jt - 5 - jar.lidUp, lw = JAR_W - 6; fast = true;
+        if (i < 2 || i > 5) { txp = jar.x + sd * (JAR_W / 2.f + 1.5f + 1.2f * sinf(t * 1.5f + ph)); typ = jt + (i == 0 || i == 7 ? 30 : 15) + 2 * sinf(t * 1.1f + ph); }
+        else if (jar.prog <= .45f) { txp = jar.x + (i - 3.5f) * 8 + 6 * sinf(t * 2.3f + ph); typ = lt + 2 - 5 * max(0.f, sinf(t * 4 + ph * 2)); }
+        else {  // grip the lid's face and drag it round with the ridges, let go, reach back
+          float c = fmodf(fmodf(jar.lidA / 6.43f + (i - 2) * .25f, 1) + 1, 1);
+          if (c < .7f) { txp = jar.x - lw / 2 + 2 + c / .7f * (lw - 4); typ = lt + 3; }
+          else { float u = (c - .7f) / .3f; txp = jar.x + lw / 2 - 2 - u * (lw - 4); typ = lt - 3 - 4 * sinf(PI * u); }
+        }
       } else if (jar.ph == JP_REACH && i == 3) {
         if (jar.held) { txp = O.x + 2; typ = O.y + 10; } else { float x, y, d; shrimpPos(x, y, d); txp = x; typ = y; }
       }
@@ -174,7 +182,7 @@ void armsUpdate(float dt) {
     if (grab) { txp = crabs[huntI].x + k * 2.5f; typ = crabs[huntI].y - 2; }
     if (wrap) { txp = O.x + k * 1.6f; typ = O.y + 24; }
     if (!A.hasTip) { A.tip = {txp, typ}; A.hasTip = true; }
-    float kk = min(1.f, dt * (grab ? 14 : A.dart > 0 && sw < .2f ? 9 : sl ? 1.5f : 3.5f + sw * 7));
+    float kk = min(1.f, dt * (grab || fast ? 14 : A.dart > 0 && sw < .2f ? 9 : sl ? 1.5f : 3.5f + sw * 7));
     A.tip.x += (txp - A.tip.x) * kk; A.tip.y += (typ - A.tip.y) * kk;
     solveArm(A, bx, by, A.tip.x, A.tip.y);
   }
@@ -695,7 +703,10 @@ void draw() {
   if (!wolfLike()) for (int i = 0; i < nCrabs; i++) drawCrab(crabs[i]);
   if (isDragon()) { drawPoolBack(); drawDragon(); drawPoolFront(); }
   else if (wolfLike()) { drawSheetWolf(); drawRope(); for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALL && toys[i].held) drawBall(toys[i]); drawForeGrass(); }
-  else { drawOcto(); drawJar(); camoVeil(); }
+  else {  // in front of the jar while working on it, behind the glass once inside
+    bool jb = jar.on && jar.ph != JP_INSIDE && jar.ph != JP_SQUEEZE && jar.ph != JP_LEAVE;
+    if (jb) drawJar(); drawOcto(); if (!jb) drawJar(); camoVeil();
+  }
   for (int i = 0; i < ink.n; i++) g.fillCircle(ink[i].x, ink[i].y, ink[i].r, rgbf({70, 50, 120}, ink[i].l));
   for (int i = 0; i < bubbles.n; i++) g.drawCircle(bubbles[i].x, bubbles[i].y, bubbles[i].r, rgb(140, 200, 255));
   for (int i = 0; i < hearts.n; i++) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, min(1.f, hearts[i].l * 1.4f)));

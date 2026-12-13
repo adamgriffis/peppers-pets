@@ -170,14 +170,14 @@ static void jarAI(float dt) {
   Jar& J = jar; float jt = jarTop(); O.mode = M_JAR;
   switch (J.ph) {
     case JP_APPROACH:
-      O.tx = J.x; O.ty = jt - 14;
+      O.tx = J.x; O.ty = jt - 25;
       if (hypotf(O.tx - O.x, O.ty - O.y) < 8) { J.ph = JP_TWIST; J.t = J.dur = rnd(4.5f, 6.5f); say("%s wraps his arms around the jar and tries to work out the lid.", nm()); }
       break;
     case JP_TWIST:  // fumbles for a while, then works it out and turns the lid in little twists
-      O.tx = J.x; O.ty = jt - 14; J.t -= dt; J.prog = 1 - J.t / J.dur;
+      O.tx = J.x; O.ty = jt - 25; J.t -= dt; J.prog = 1 - J.t / J.dur;
       if (J.prog > .45f) {
         if (!J.said) { J.said = true; say("%s has worked it out. He is twisting the lid!", nm()); }
-        J.lidA += dt * 6 * max(0.f, sinf(t * 5)); J.lidUp = min(5.f, (J.prog - .45f) / .55f * 5);
+        J.lidA += dt * 14 * max(0.f, sinf(t * 5)); J.lidUp = min(5.f, (J.prog - .45f) / .55f * 5);
       }
       if (J.t <= 0) { J.lidOff = true; J.lx = J.x; J.ly = jt - J.lidUp; J.lvx = (J.x > 160 ? -1 : 1) * rnd(.6f, .9f); J.lvy = -1.2f; J.ph = JP_REACH; J.t = 1.8f; say("Off comes the lid!"); }
       break;
