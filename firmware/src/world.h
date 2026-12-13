@@ -8,7 +8,7 @@
 #define GY 214  // ground line for the wolf and the dragon
 
 enum PetKind : uint8_t { OCTO = 0, WOLF = 1, DRAGON = 2 };
-enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC, M_WALL };
+enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC, M_WALL, M_JAR, M_TUG, M_POOL };
 
 struct Stats { float full, happy, energy; };
 struct Col { float r, g, b; };
@@ -37,6 +37,20 @@ struct Ink { float x = 0, y = 0, r = 0, vr = 0, vx = 0, vy = 0, l = 1; };
 struct Bubble { float x = 0, y = 0, r = 1, ph = 0; };
 struct Zz { float x = 0, y = 0, l = 1; };
 struct Crab { float x, y, dir, ph, pause, spd, age, def, d0; };  // d0: the way it walked in
+// Feed and Play together: a shrimp jar (octopus), a tug-of-war rope (wolf), a paddling pool (dragon)
+enum JarPh : uint8_t { JP_SINK, JP_APPROACH, JP_TWIST, JP_REACH, JP_SQUEEZE, JP_INSIDE, JP_LEAVE, JP_FADE };
+struct Jar {
+  bool on = false; JarPh ph = JP_SINK;
+  float x = 0, y = 0, vy = 0, t = 0, dur = 1, prog = 0, lidA = 0, lidUp = 0, fade = 1;
+  bool held = false, eaten = false, said = false, lidOff = false, lrest = false;
+  float lx = 0, ly = 0, lvx = 0, lvy = 0;  // the lid once it is off
+};
+enum RopePh : uint8_t { RP_DROP, RP_WAIT, RP_PULL, RP_WON, RP_FADE };
+struct Rope { bool on = false; RopePh ph = RP_DROP; float side = 1, x = 0, ey = 0, t = 0, ax = 0, ay = 0, scroll = 0, base = 0, k = 0, fade = 1, vx = 0, vy = 0; };
+enum PoolPh : uint8_t { PP_APPEAR, PP_APPROACH, PP_HOP, PP_SPLASH, PP_OUT, PP_DEFLATE };
+struct Drop { float x, y, vx, vy; };
+struct PoolT { bool on = false; PoolPh ph = PP_APPEAR; float x = 118, s = 0, t = 0, fx = 118, fv = 0, side = 1; Drop d[24]; int nd = 0; };
+const int JAR_W = 46, JAR_H = 62;
 struct CamoSpot { float x, y, s; Col c, h; bool hasH; };
 
 struct Pet {
@@ -76,6 +90,8 @@ extern Pool<Zz, 8> zs;
 const int MAX_CRABS = 12;
 extern Crab crabs[MAX_CRABS]; extern int nCrabs, huntI;  // huntI: the crab Pip is hunting, -1 if none
 extern CamoSpot camo[6]; extern int camoN;
+extern Jar jar; extern Rope rope; extern PoolT pool;
+void shrimpPos(float& x, float& y, float& d);
 extern char caption[96]; extern float msgT; extern bool captionHearts;
 
 static inline bool wolfLike() { return kind != OCTO; }  // any pet that walks on the ground
@@ -99,6 +115,7 @@ void actFeed(float x = -1);
 void actPlay();
 void actLights();
 void actCrab();
+void actCombo();  // Feed and Play together
 void actPet();
 void tapAt(float x, float y);
 void resetPet();

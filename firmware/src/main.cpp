@@ -109,11 +109,16 @@ static void pollButtons() {
       b.longDone = true; Serial.printf("Button GPIO %d long press\n", b.pin); b.longPress();
     }
   }
+  // Feed and Play held together: a surprise for the pet, instead of either button's own action
+  static bool chord = false;
+  Button &bf = buttons[0], &bp = buttons[1];
+  if (bf.down && bp.down && !chord) { chord = true; bf.longDone = bp.longDone = true; Serial.println("Feed + Play together"); actCombo(); }
+  if (!bf.down && !bp.down) chord = false;
 }
 
 // ---------- serial commands, for testing without buttons ----------
 static void help() {
-  Serial.println(F("Commands: f feed, p play, t pet, l lights, c crab, n next pet,\n"
+  Serial.println(F("Commands: f feed, p play, t pet, l lights, c crab, j surprise, n next pet,\n"
                    "  m mirror, v hologram/screen art, i invert colours, h meters, k captions,\n"
                    "  s pet time 1x/10x/60x, r reset pet, a sound on/off, b test crunch,\n"
                    "  w test howl, + / - volume, R last reset reason, ? this help"));
@@ -127,6 +132,7 @@ static void pollSerial() {
       case 't': actPet(); break;
       case 'l': actLights(); break;
       case 'c': actCrab(); break;
+      case 'j': actCombo(); break;
       case 'n': nextPet(); break;
       case 'm': toggleMirror(); break;
       case 'v': holo = !holo; Serial.printf("%s art\n", holo ? "Hologram" : "Screen"); save(); break;

@@ -112,6 +112,7 @@ static void drawReef() {
 #define SL 3.0f
 struct Arm { float ph; Pt p[NJ + 1]; bool init = false; Pt tip; bool hasTip = false; float dart = 0, dx = 0, dy = 0; };
 static Arm ARMS[8];
+void armTip(int i, float& x, float& y) { x = ARMS[i].tip.x; y = ARMS[i].tip.y; }
 static bool armsReady = false;
 static void solveArm(Arm& A, float bx, float by, float txp, float typ) {
   Pt* P = A.p;
@@ -136,7 +137,8 @@ void armsUpdate(float dt) {
   for (int i = 0; i < 8; i++) {
     Arm& A = ARMS[i];
     float k = i - 3.5f, cs = k < 0 ? 1 : -1, ph = A.ph, cr = cosf(O.rot), sr = sinf(O.rot), bx = O.x + k * 2.6f * cr - 11 * sr, by = O.y + k * 2.6f * sr + 11 * cr, ang, dist;
-    if (sl || O.mode == M_PANIC || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
+    bool inJar = O.mode == M_JAR && jar.on && (jar.ph == JP_INSIDE || (jar.ph == JP_SQUEEZE && hypotf(jar.x - O.x, jar.y - 24 - O.y) < 30));
+    if (sl || inJar || O.mode == M_PANIC || (O.mode == M_CAMO && O.camoK > .3f)) { ang = PI / 2 - k * .5f + cs * .6f; dist = len * (.35f + (O.mode == M_CAMO ? 0 : .05f) * sinf(t * .8f + ph)); }
     else {
       ang = PI / 2 - k * .32f + 1.0f * sinf(t * .41f + ph) + .45f * sinf(t * 1.13f + ph * 2.1f) - cs * .35f * max(0.f, sinf(t * .29f + ph * 3));
       dist = len * (.5f + .22f * sinf(t * .67f + ph * 1.7f));
@@ -150,6 +152,16 @@ void armsUpdate(float dt) {
       float u = O.wallS < 0 ? i / 7.f : (7 - i) / 7.f, gx = O.wallS < 0 ? 3 : 317, gy = O.y - 34 + u * 68 + 3 * sinf(t * 1.3f + ph);
       float ex = gx - bx, ey = gy - by, ed = hypotf(ex, ey), mx = len * .97f; if (ed > mx) { ex *= mx / ed; ey *= mx / ed; }
       txp += (bx + ex - txp) * O.wallK; typ += (by + ey - typ) * O.wallK;
+    }
+    // the jar: arms pat it all over while he works it out, then grip the lid; one arm reaches in for the shrimp
+    if (O.mode == M_JAR && jar.on) {
+      float jt = jar.y - JAR_H, sd = i % 2 ? 1 : -1;
+      if (jar.ph == JP_TWIST) {
+        if (jar.prog > .45f) { txp = jar.x + sd * (14 + 3 * sinf(jar.lidA + i)); typ = jt - 3 - jar.lidUp + ((i >> 1) % 2) * 2; }
+        else { txp = jar.x + sd * (23 + 2 * sinf(t * 2 + ph)); typ = jt + 8 + (i >> 1) * 10 + 6 * sinf(t * 1.7f + ph * 2); }
+      } else if (jar.ph == JP_REACH && i == 3) {
+        if (jar.held) { txp = O.x + 2; typ = O.y + 10; } else { float x, y, d; shrimpPos(x, y, d); txp = x; typ = y; }
+      }
     }
     // the two front arms reach for food or toys within range, only while still
     if ((i == 3 || i == 4) && !sl && sw < .5f) {
@@ -592,6 +604,72 @@ static void drawCaption() {
   }
 }
 
+// ---------- Feed and Play surprises: the shrimp jar, the tug-of-war rope, the paddling pool ----------
+static void drawLid(float x, float y, float a, float k) {
+  float w = JAR_W - 6;
+  g.fillRect(x - w / 2, y - 5, w, 6, rgbf({196, 150, 60}, k)); g.drawLine(x - w / 2, y - 5, x + w / 2 - 1, y - 5, rgbf({240, 205, 120}, k));
+  for (int i = 0; i < 7; i++) { float u = fmodf(fmodf(i * 6 + a * 8, 42) + 42, 42); if (u < w - 1) g.drawLine(x - w / 2 + u, y - 4, x - w / 2 + u, y, rgbf({130, 96, 36}, k)); }
+}
+static void drawShrimp(float x, float y, float d, float k) {
+  uint16_t c = rgbf({255, 140, 110}, k), cd = rgbf({220, 90, 80}, k);
+  for (int i = 0; i < 4; i++) g.fillCircle(x + d * (3 - i * 2.2f), y + sinf(i * .55f) * 2.5f - 1 + i * .6f, 2.2f - i * .35f, i % 2 ? cd : c);
+  g.fillTriangle(x - d * 5.5f, y + 1, x - d * 8, y - 1.5f, x - d * 8, y + 3.5f, cd);
+  g.drawLine(x + d * 4, y - 1, x + d * 9, y - 5, c); g.drawLine(x + d * 4, y - 1, x + d * 8, y - 6, cd); g.drawPixel(x + d * 4, y - 2, rgb(20, 10, 10));
+}
+static void drawJar() {
+  if (!jar.on) return;
+  const Jar& J = jar; float k = J.fade, jt = J.y - JAR_H, l = J.x - JAR_W / 2.f, r = J.x + JAR_W / 2.f;
+  if (!J.eaten) { float x, y, d; shrimpPos(x, y, d); drawShrimp(x, y, d, k); }
+  // glass: a faint tint with bright edges and a highlight, so whatever is inside shows through
+  g.fillRectA(l, jt, JAR_W, JAR_H, rgb(150, 220, 235), .13f * k);
+  uint16_t gl = rgbf({170, 230, 240}, k), gs = rgbf({90, 150, 170}, k), hi = rgbf({230, 255, 255}, k);
+  g.drawLine(l, jt, l, J.y - 3, gl); g.drawLine(r, jt, r, J.y - 3, gs); g.drawLine(l + 3, J.y, r - 3, J.y, gs);
+  g.drawLine(l, J.y - 3, l + 3, J.y, gl); g.drawLine(r, J.y - 3, r - 3, J.y, gs);
+  g.drawLine(l + 4, jt + 6, l + 4, J.y - 8, hi); g.drawLine(l + 7, jt + 8, l + 7, jt + 20, hi); g.drawLine(l + 2, jt, r - 2, jt, gl);
+  if (J.lidOff) drawLid(J.lx, J.ly, 0, k); else drawLid(J.x, jt - J.lidUp, J.lidA, k);
+}
+static void drawRope() {
+  if (!rope.on) return;
+  const Rope& R = rope; float k = R.fade; uint16_t c = rgbf({206, 172, 112}, k), cd = rgbf({140, 108, 64}, k);
+  float x0 = R.ax, y0 = R.ay, x1, y1, sag; bool hang = R.ph == RP_DROP || R.ph == RP_WAIT;
+  if (hang) { x0 = x1 = R.x; y0 = -2; y1 = R.ey; sag = 0; }
+  else { wolfMouth(x1, y1); x1 -= O.dir * 2; sag = R.ph == RP_PULL ? 3 : 12; }
+  const int N = 18; float len = hypotf(x0 - x1, y0 - y1), px = x1, py = y1;
+  for (int i = 1; i <= N; i++) {
+    float u = (float)i / N, x = x1 + (x0 - x1) * u, y = y1 + (y0 - y1) * u + sag * sinf(PI * u);
+    g.drawLine(px, py, x, y, c); g.drawLine(px, py + 1, x, y + 1, cd);
+    if (fmodf(fmodf(u * len + R.scroll, 11) + 11, 11) < len / N) g.fillRect(x - 1, y - 1, 2, 3, cd);
+    px = x; py = y;
+  }
+  if (hang) g.fillCircle(x1, y1 + 1, 2.5f, c);
+}
+static void drawFlamingo(float x, float y, float s) {
+  uint16_t p = rgb(255, 120, 170), pd = rgb(220, 80, 140);
+  auto Q = [&](float dx, float dy, float& a, float& b) { a = x + dx * s; b = y + dy * s; };
+  float a, b; Q(-8, -4, a, b); g.fillEllipse(a, b, 4 * s, 3 * s, pd); g.fillEllipse(x, y - 3 * s, 10 * s, 5 * s, p);
+  static const float NECK[6][2] = {{6, -6}, {8, -9}, {9, -12}, {8, -15}, {6, -18}, {6, -21}};
+  for (auto& n : NECK) { Q(n[0], n[1], a, b); g.fillCircle(a, b, 1.8f * s, p); }
+  Q(8, -24, a, b); g.fillCircle(a, b, 3 * s, p);
+  float b1, b2, b3, b4, b5, b6; Q(10, -25, b1, b2); Q(15, -22, b3, b4); Q(10, -22, b5, b6); g.fillTriangle(b1, b2, b3, b4, b5, b6, rgb(250, 240, 230));
+  Q(13, -23, a, b); g.fillCircle(a, b, 1, rgb(30, 30, 30)); Q(8, -25, a, b); g.drawPixel(a, b, rgb(20, 20, 20));
+}
+static void drawPoolBack() {
+  if (!pool.on) return;
+  const PoolT& P = pool; float s = P.s, rx = 56 * s, ry = 8 * s, cy = GY - 10;
+  g.fillEllipse(P.x, cy, rx + 4, ry + 3, rgb(130, 205, 245)); g.fillEllipse(P.x, cy, rx, ry, rgb(60, 150, 220));
+  g.drawLine(P.x - rx * .5f, cy - ry * .3f, P.x - rx * .1f, cy - ry * .3f, rgb(170, 225, 255));
+  g.drawLine(P.x + rx * .2f, cy + ry * .2f, P.x + rx * .5f, cy + ry * .2f, rgb(170, 225, 255));
+  drawFlamingo(P.fx, cy + sinf(t * 2), s);
+}
+static void drawPoolFront() {
+  if (!pool.on) return;
+  const PoolT& P = pool; float s = P.s, rx = 56 * s + 4, h = 10 * s, cy = GY - 10;
+  g.fillRect(P.x - rx, cy, rx * 2, h, rgb(90, 180, 235)); g.fillEllipse(P.x, cy + h, rx, 3 * s, rgb(70, 150, 210));
+  for (float x = -rx + 6; x < rx - 4; x += 14) g.fillRect(P.x + x, cy + 1, 5, h - 1, rgb(240, 245, 255));
+  g.drawLine(P.x - rx, cy, P.x + rx - 1, cy, rgb(180, 230, 255));
+  for (int i = 0; i < P.nd; i++) { g.fillRect(P.d[i].x, P.d[i].y, 2, 2, rgb(190, 230, 255)); g.drawPixel(P.d[i].x, P.d[i].y, rgb(255, 255, 255)); }
+}
+
 void draw() {
   static bool init = false;
   if (!init) { ambientInit(); octoTablesInit(); desertInit(); init = true; }
@@ -615,9 +693,9 @@ void draw() {
     else { g.fillCircle(b.x, b.y, b.r, rgb(10, 50, 70)); g.drawCircle(b.x, b.y, b.r, rgb(120, 235, 255)); g.drawPixel(b.x - b.r * .4f, b.y - b.r * .4f, rgb(230, 255, 255)); }
   }
   if (!wolfLike()) for (int i = 0; i < nCrabs; i++) drawCrab(crabs[i]);
-  if (isDragon()) drawDragon();
-  else if (wolfLike()) { drawSheetWolf(); for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALL && toys[i].held) drawBall(toys[i]); drawForeGrass(); }
-  else { drawOcto(); camoVeil(); }
+  if (isDragon()) { drawPoolBack(); drawDragon(); drawPoolFront(); }
+  else if (wolfLike()) { drawSheetWolf(); drawRope(); for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALL && toys[i].held) drawBall(toys[i]); drawForeGrass(); }
+  else { drawOcto(); drawJar(); camoVeil(); }
   for (int i = 0; i < ink.n; i++) g.fillCircle(ink[i].x, ink[i].y, ink[i].r, rgbf({70, 50, 120}, ink[i].l));
   for (int i = 0; i < bubbles.n; i++) g.drawCircle(bubbles[i].x, bubbles[i].y, bubbles[i].r, rgb(140, 200, 255));
   for (int i = 0; i < hearts.n; i++) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, min(1.f, hearts[i].l * 1.4f)));
