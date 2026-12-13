@@ -152,6 +152,130 @@ static void eatCrab() {
   say("%s caught the crab and eats it. Fullness up.", nm()); crunch(1);
 }
 
+// ---------- Feed and Play together: a surprise for each pet ----------
+Jar jar; Rope rope; PoolT pool;
+extern void armTip(int i, float& x, float& y);  // draw.cpp
+static float jarTop() { return jar.y - JAR_H; }
+void shrimpPos(float& x, float& y, float& d) {
+  if (jar.held) { armTip(3, x, y); d = 1; return; }
+  x = jar.x + 7 * sinf(t * .9f); y = jarTop() + 26 + 4 * sinf(t * 1.4f); d = cosf(t * .9f) > 0 ? 1 : -1;
+}
+// The jar: Pip works out the lid, eats the shrimp, then squeezes inside for a while.
+static void dropJar() {
+  if (jar.on) { say("There is already a jar in the tank."); return; }
+  jar = Jar(); jar.on = true; jar.x = rnd(70, 200); jar.y = -4;
+  say("A jar with a little shrimp inside sinks into the tank. %s is curious.", nm());
+}
+static void jarAI(float dt) {
+  Jar& J = jar; float jt = jarTop(); O.mode = M_JAR;
+  switch (J.ph) {
+    case JP_APPROACH:
+      O.tx = J.x; O.ty = jt - 25;
+      if (hypotf(O.tx - O.x, O.ty - O.y) < 8) { J.ph = JP_TWIST; J.t = J.dur = rnd(4.5f, 6.5f); say("%s wraps his arms around the jar and tries to work out the lid.", nm()); }
+      break;
+    case JP_TWIST:  // fumbles for a while, then works it out and turns the lid in little twists
+      O.tx = J.x; O.ty = jt - 25; J.t -= dt; J.prog = 1 - J.t / J.dur;
+      if (J.prog > .45f) {
+        if (!J.said) { J.said = true; say("%s has worked it out. He is twisting the lid!", nm()); }
+        J.lidA += dt * 14 * max(0.f, sinf(t * 5)); J.lidUp = min(5.f, (J.prog - .45f) / .55f * 5);
+      }
+      if (J.t <= 0) { J.lidOff = true; J.lx = J.x; J.ly = jt - J.lidUp; J.lvx = (J.x > 160 ? -1 : 1) * rnd(.6f, .9f); J.lvy = -1.2f; J.ph = JP_REACH; J.t = 1.8f; say("Off comes the lid!"); }
+      break;
+    case JP_REACH:
+      O.tx = J.x; O.ty = jt - 6; J.t -= dt; if (J.t < 1) J.held = true;
+      if (J.t <= 0) {
+        float x, y, d; shrimpPos(x, y, d);
+        for (int i = 0; i < 8; i++) addSpark(x, y, rnd(-1, 1), rnd(-1.2f, .3f), {255, 140, 120});
+        crunch(.4f); S->full = clampf(S->full + 12); S->happy = clampf(S->happy + 20);
+        J.held = false; J.eaten = true; J.ph = JP_SQUEEZE; say("%s pulls out the shrimp and gobbles it up.", nm());
+      }
+      break;
+    case JP_SQUEEZE:
+      O.tx = J.x; O.ty = J.y - 12;
+      if (hypotf(O.tx - O.x, O.ty - O.y) < 5) { J.ph = JP_INSIDE; J.t = rnd(5, 7); say("%s squeezes into the jar and makes himself at home.", nm()); }
+      break;
+    case JP_INSIDE: O.tx = J.x; O.ty = J.y - 12; J.t -= dt; if (J.t <= 0) { J.ph = JP_LEAVE; say("%s squeezes back out of the jar.", nm()); } break;
+    case JP_LEAVE: O.tx = J.x; O.ty = jt - 50; if (O.y < jt - 40) { J.ph = JP_FADE; O.mode = M_IDLE; O.timer = 1; } break;
+    default: break;
+  }
+}
+static void updJar(float dt, float f) {
+  Jar& J = jar; if (!J.on) return;
+  if (J.ph == JP_SINK) { J.vy = min(J.vy + .05f * f, 2.4f); J.y += J.vy * f; if (J.y >= 234) { J.y = 234; J.ph = JP_APPROACH; } }
+  if (J.lidOff && !J.lrest) { J.lvy += .04f * f; J.lx += J.lvx * f; J.ly += J.lvy * f; J.lvx *= powf(.98f, f); if (J.ly >= 232) { J.ly = 232; J.lrest = true; } }
+  if (J.ph == JP_FADE) {
+    J.fade -= dt * .5f;
+    if (J.fade <= 0) { for (int i = 0; i < 10; i++) { Bubble* b = bubbles.add(); if (b) *b = {J.x + rnd(-20, 20), J.y - rnd(0, JAR_H), rnd(1, 2.6f), rnd(0, TAU)}; } J.on = false; }
+  }
+}
+// The rope: tug of war with someone offscreen; Ash wins after 10 seconds.
+static void dropRope() {
+  if (rope.on) { say("The rope is already down."); return; }
+  rope = Rope(); rope.on = true; rope.side = rnd(0, 1) < .5f ? -1 : 1; rope.x = rope.side > 0 ? rnd(200, 230) : rnd(90, 120);
+  rope.ey = -8; rope.ax = rope.x; rope.ay = -2;
+  say("A rope drops down from above. Someone wants to play tug of war with %s!", nm());
+}
+static void ropeAI() {
+  Rope& R = rope; O.mode = M_TUG;
+  if (R.ph == RP_WAIT) {
+    O.tx = clampf(R.x - R.side * 44, 50, 270);
+    if (fabsf(O.tx - O.x) < 4 && fabsf(O.vx) < .3f) { O.dir = R.side; R.ph = RP_PULL; R.t = 10; R.base = O.x; say("%s grabs the rope in his teeth and pulls!", nm()); }
+  }
+}
+static void updRope(float dt, float f) {
+  Rope& R = rope; if (!R.on) return;
+  if (R.ph == RP_DROP) { R.ey = min(R.ey + 2.2f * f, GY - 48.f); if (R.ey >= GY - 48) R.ph = RP_WAIT; }
+  else if (R.ph == RP_PULL) {
+    R.t -= dt; R.k = min(1.f, R.k + dt * 1.6f);
+    float fx = R.side > 0 ? 336 : -16, fy = GY - 62, e = min(1.f, .12f * f); R.ax += (fx - R.ax) * e; R.ay += (fy - R.ay) * e;
+    if (R.t <= 0) {
+      R.ph = RP_WON; R.t = 3; R.vx = -R.side * 3; R.vy = -1; S->happy = clampf(S->happy + 20); O.joy = 3; O.mode = M_HOWL; O.timer = 2.4f;
+      say("%s gives one last heave and wins the tug of war!", nm());
+    }
+  } else if (R.ph == RP_WON) {
+    R.t -= dt; R.ax += R.vx * f; R.ay += R.vy * f; R.vy += .15f * f; R.vx *= powf(.95f, f);
+    if (R.ay > GY - 2) { R.ay = GY - 2; R.vy = 0; }
+    if (R.t <= 0) R.ph = RP_FADE;
+  } else if (R.ph == RP_FADE) { R.fade -= dt; if (R.fade <= 0) R.on = false; }
+}
+// The pool: Spike hops in and splashes about with the inflatable flamingo.
+static void dropPool() {
+  if (pool.on) { say("The pool is already out."); return; }
+  pool = PoolT(); pool.on = true; pool.fx = pool.x + rnd(-20, 20); pool.fv = rnd(-.25f, .25f);
+  say("A little paddling pool with an inflatable flamingo pops up. %s looks interested.", nm());
+}
+static void poolAI(float dt) {
+  PoolT& P = pool; O.mode = M_POOL;
+  switch (P.ph) {
+    case PP_APPROACH:
+      O.tx = P.x + P.side * 78;
+      if (fabsf(O.tx - O.x) < 5 && fabsf(O.vx) < .4f) { O.dir = -P.side; P.ph = PP_HOP; O.jvy = 3.6f; say("%s climbs into the pool.", nm()); }
+      break;
+    case PP_HOP: O.tx = P.x; if (fabsf(O.x - P.x) < 6 && O.jy == 0) { P.ph = PP_SPLASH; P.t = 8; say("%s splashes around in the pool!", nm()); } break;
+    case PP_SPLASH:
+      P.t -= dt; O.tx = P.x + sinf(t * 1.3f) * 12;
+      if (rnd(0, 1) < dt * 6) for (int i = 0; i < 4 && P.nd < 24; i++) P.d[P.nd++] = {O.x + rnd(-30, 30), GY - 11.f, rnd(-1.2f, 1.2f), -rnd(1.6f, 3)};
+      if (rnd(0, 1) < dt * .7f && O.jy == 0) O.jvy = 1.8f;
+      if (rnd(0, 1) < dt * .5f) O.dir = -O.dir;
+      if (P.t <= 0) { P.ph = PP_OUT; S->happy = clampf(S->happy + 20); O.joy = 2; O.jvy = 3.6f; O.dir = P.side; say("%s hops out of the pool, dripping and happy.", nm()); }
+      break;
+    case PP_OUT: O.tx = P.x + P.side * 82; if (fabsf(O.tx - O.x) < 6 && O.jy == 0) { P.ph = PP_DEFLATE; O.mode = M_IDLE; O.timer = 1; } break;
+    default: break;
+  }
+}
+static void updPool(float dt, float f) {
+  PoolT& P = pool; if (!P.on) return;
+  if (P.ph == PP_APPEAR) { P.s = min(1.f, P.s + dt * 1.5f); if (P.s >= 1) P.ph = PP_APPROACH; }
+  if (P.ph == PP_SPLASH) P.fv += rnd(-.06f, .06f) * f;
+  for (int i = P.nd - 1; i >= 0; i--) { Drop& d = P.d[i]; d.vy += .15f * f; d.x += d.vx * f; d.y += d.vy * f; if (d.y > GY - 8 && d.vy > 0) P.d[i] = P.d[--P.nd]; }
+  P.fx += P.fv * f; P.fv *= powf(.99f, f);
+  if (fabsf(P.fx - P.x) > 36) { P.fx = P.x + sgn(P.fx - P.x) * 36; P.fv = -P.fv; }
+  if (P.ph == PP_DEFLATE) { P.s -= dt * .8f; if (P.s <= 0) P.on = false; }
+}
+void actCombo() {
+  if (isDragon()) dropPool(); else if (isWolf()) dropRope(); else dropJar();
+}
+
 static uint32_t taps[4]; static int tapN = 0;
 static void petCentre(float& cx, float& cy) {
   cx = wolfLike() ? O.x + O.dir * 8 : O.x;
@@ -252,6 +376,7 @@ static void octoAI(float dt, float f) {
     for (int i = 0; i < 22; i++) { Ink* p = ink.add(); if (!p) break; *p = {O.x + rnd(-10, 10), O.y + rnd(0, 18), rnd(3, 8), rnd(.25f, .6f), rnd(-.5f, .5f), rnd(-.3f, .4f), 1}; }
     say("Too many crabs! %s panics, squirts ink and flees to the top.", nm());
   }
+  else if (jar.on && jar.ph != JP_SINK && jar.ph != JP_FADE && O.mode != M_STARTLED) jarAI(dt);
   else if (O.mode == M_STARTLED || O.mode == M_EAT) { if (O.timer <= 0) { O.mode = M_IDLE; O.timer = 1; } }
   else {
     int fd = S->full <= 95 ? nearestFood() : -1, ty = nearestToy();
@@ -275,6 +400,13 @@ static void octoAI(float dt, float f) {
       O.camoK = clampf(O.camoK + (near ? dt * .6f : 0), 0, 1); if (near) O.camoT -= dt;
       if (O.blink > 1.8f) O.blink = rnd(.5f, 1.8f);
       if (O.camoT <= 0) { O.mode = M_IDLE; O.timer = rnd(2, 4); say("%s drops the disguise and goes back to exploring.", nm()); }
+    } else if (O.mode == M_WALL) {  // exploring the side of the tank: clings to the glass, arms spread along it, and creeps up and down
+      float wx = O.wallS < 0 ? 30 : 290;
+      if (O.wallK > 0 || (fabsf(wx - O.x) < 8 && fabsf(O.wallY - O.y) < 12)) {
+        O.wallK = clampf(O.wallK + dt * 1.2f, 0, 1); O.wallT -= dt;
+        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .8f * f * (.2f + 1.6f * max(0.f, sinf(t * 15.7f))), 60, 170);  // moves in pulls, each time a set of arms has planted O.tx = O.x; O.ty = O.y;
+      } else { O.tx = wx; O.ty = O.wallY; }
+      if (O.wallT <= 0) { O.mode = M_IDLE; O.wallK = 0; O.timer = rnd(2, 4); say("%s lets go of the glass and swims off.", nm()); }
     } else {
       // hides about a fifth of the time
       if (O.nextHide < 0) O.nextHide = t + rnd(25, 45);
@@ -282,17 +414,24 @@ static void octoAI(float dt, float f) {
         O.spot = (int)rnd(0, camoN) % camoN; O.mode = M_CAMO; O.camoK = 0; O.camoT = O.hideLen = rnd(9, 15); O.nextHide = t + O.hideLen * 5;
         say("%s settles against the reef and starts changing color to match it.", nm());
       }
-      if (O.mode != M_CAMO) idleWander(40, 280, 55, 175);
+      // and every so often goes to explore one of the side walls
+      if (O.nextWall < 0) O.nextWall = t + rnd(8, 15);
+      if (O.mode == M_IDLE && O.timer <= 0 && t >= O.nextWall && rnd(0, 1) < .5f) {
+        O.mode = M_WALL; O.wallS = rnd(0, 1) < .5f ? -1 : 1; O.wallY = rnd(70, 150); O.wallT = rnd(8, 13); O.wallK = 0; O.wallPh = rnd(0, TAU); O.nextWall = t + rnd(25, 45);
+        say("%s swims over to explore the side of the tank.", nm());
+      }
+      if (O.mode != M_CAMO && O.mode != M_WALL) idleWander(40, 280, 55, 175);
     }
   }
   // jet propulsion: thrust comes in pulses
   float dx = O.tx - O.x, dy = O.ty - O.y, d = hypotf(dx, dy); if (d == 0) d = 1;
-  bool mv = d > 5 && O.mode != M_EAT;
+  // close to his bed he stops jetting and just settles in (jetting at that range overshot, so he rocked to and fro all night)
+  bool settle = (O.mode == M_SLEEP || (O.mode == M_JAR && jar.on && jar.ph != JP_LEAVE)) && d < 24, mv = d > 5 && O.mode != M_EAT && !settle;
   O.pulse += dt * (mv ? (O.mode == M_STARTLED || O.mode == M_POUNCE || O.mode == M_PANIC ? 11 : O.mode == M_STALK ? 3.5f : 7.5f) : 2.2f);
   // Before swimming down Pip turns over so the mantle leads (as a real octopus jets
   // mantle-first), and turns back upright once he stops or heads up again.
-  bool down = mv && dy / d > .55f && O.mode != M_STALK && O.mode != M_POUNCE && O.mode != M_CAMO && !octoBedded();
-  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : 0;
+  bool down = mv && dy / d > .55f && O.mode != M_JAR && O.mode != M_STALK && O.mode != M_POUNCE && O.mode != M_CAMO && !octoBedded();
+  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : O.mode == M_WALL && O.wallK > 0 ? -O.wallS * .95f : 0;  // on the glass he turns his arms toward it
   O.rot += (rotT - O.rot) * min(1.f, dt * 3.2f);
   if (fabsf(O.rot - rotT) < .01f) O.rot = rotT;
   bool aligned = fabsf(O.rot - rotT) < .35f;
@@ -304,11 +443,16 @@ static void octoAI(float dt, float f) {
   if (O.mode == M_CAMO && O.camoK > 0) {
     O.vx = O.vy = 0; const CamoSpot& sp = camo[O.spot];
     O.x += (sp.x - O.x) * min(1.f, .08f * f); O.y += (sp.y - O.y) * min(1.f, .08f * f);
+  } else if (O.mode == M_JAR && jar.on && jar.ph == JP_INSIDE) {
+    O.vx = O.vy = 0; O.x += (jar.x - O.x) * min(1.f, .1f * f); O.y += (jar.y - 12 - O.y) * min(1.f, .1f * f);
+  } else if (O.mode == M_WALL && O.wallK > 0) {
+    O.vx = O.vy = 0; O.x += ((O.wallS < 0 ? 30 : 290) - O.x) * min(1.f, .08f * f); O.y += (O.wallY - O.y) * min(1.f, .12f * f);
   } else O.vy += sinf(t * 1.6f) * .012f * f * (O.mode == M_SLEEP ? .3f : 1);
-  float dr = powf(.9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
+  float dr = powf(settle ? .8f : .9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
+  if (settle) { float e = min(1.f, .03f * f); O.x += dx * e; O.y += dy * e; }
   if (O.x < 30) { O.x = 30; O.vx = 0; } if (O.x > 290) { O.x = 290; O.vx = 0; } if (O.y < 38) { O.y = 38; O.vy = 0; }
   O.crabEat = max(0.f, O.crabEat - dt);
-  float ymax = O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO ? 212 : 182;
+  float ymax = O.mode == M_JAR ? 224 : O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO ? 212 : 182;
   if (O.y > ymax) { O.y += (ymax - O.y) * min(1.f, .12f * f); O.vy = min(O.vy, 0.f); }
   float spd = hypotf(O.vx, O.vy);
   O.sw += (((spd > .35f || (mv && O.mode != M_STALK)) && !octoBedded() && O.mode != M_POUNCE ? 1 : 0) - O.sw) * min(1.f, dt * 3);
@@ -351,6 +495,7 @@ static void wolfAI(float dt, float f) {
   else if (O.mode == M_HOWL) { O.tx = O.x; if (O.timer <= 0) { if (lights) { O.mode = M_IDLE; O.timer = rnd(1, 3); } else sleepNow(); } }
   else if (!lights || S->energy < 6) { sleepNow(); say("%s dozed off.", nm()); }
   else if (O.mode == M_STARTLED || O.mode == M_EAT) { if (O.timer <= 0) { O.mode = M_IDLE; O.timer = 1; } }
+  else if (isWolf() && rope.on && (rope.ph == RP_WAIT || rope.ph == RP_PULL)) ropeAI();
   else {
     int fd = S->full <= 95 ? nearestFood() : -1;
     if (fd >= 0) {
@@ -380,8 +525,14 @@ static void wolfAI(float dt, float f) {
   float spd = O.mode == M_HUNT ? 2.2f : O.mode == M_PLAY ? 2.8f : O.mode == M_STARTLED ? 3 : 1;
   float tv = mv ? sgn(dx) * min(max(fabsf(dx) * .08f, .7f), spd) : 0;
   O.vx += (tv - O.vx) * min(1.f, .2f * f); O.x += O.vx * f;
+  // tug of war: the far end yanks him toward the edge, he digs in and drags it back, and slowly wins ground
+  if (O.mode == M_TUG && rope.on && rope.ph == RP_PULL) {
+    Rope& R = rope; float el = 10 - R.t, ox = O.x;
+    O.x = clampf(R.base + R.side * ((9 * sinf(el * 1.9f) + 5 * sinf(el * 4.7f + 1)) * R.k - el * 2.2f), 50, 270);
+    O.vx = (O.x - ox) / max(f, .01f); O.dir = R.side; R.scroll += O.x - ox;
+  }
   if (O.x < 50) { O.x = 50; O.vx = 0; } if (O.x > 270) { O.x = 270; O.vx = 0; }
-  if (fabsf(O.vx) > .15f && O.mode != M_STARTLED) O.dir = sgn(O.vx);
+  if (fabsf(O.vx) > .15f && O.mode != M_STARTLED && !(O.mode == M_TUG && rope.ph == RP_PULL)) O.dir = sgn(O.vx);  // walks round to the rope facing forward, then turns to grab it
   O.walk += fabsf(O.vx) * .2f * f;
   if (O.jy > 0 || O.jvy > 0) { O.jy += O.jvy * f; O.jvy -= .25f * f; if (O.jy <= 0) { O.jy = 0; O.jvy = 0; } }
   O.idleT = O.mode == M_IDLE && fabsf(O.vx) < .1f ? O.idleT + dt : 0;
@@ -427,6 +578,7 @@ static void dragonAI(float dt, float f) {
     if (lights && S->energy >= 95) { wake(); O.mode = M_BASK; O.baskT = rnd(8, 12); say("%s wakes up cold and heads for the basking rock.", nm()); }
   } else if (!lights || S->energy < 6) { sleepNow(); say("%s dozed off.", nm()); }
   else if (st || O.mode == M_EAT) { if (O.timer <= 0) { O.mode = M_IDLE; O.timer = 1; } }
+  else if (pool.on && pool.ph != PP_APPEAR && pool.ph != PP_DEFLATE) poolAI(dt);
   else {
     int fd = -1;
     if (S->full <= 95 && food.n) {
@@ -462,8 +614,8 @@ static void dragonAI(float dt, float f) {
   }
   // lizards move in short dashes with pauses
   float dx = O.tx - O.x; bool mv = fabsf(dx) > 3 && O.mode != M_EAT && O.mode != M_BOB && O.mode != M_WAVE;
-  O.gait += dt; bool dash = O.mode == M_HUNT || O.mode == M_PLAY || O.mode == M_STARTLED || O.mode == M_SLEEP || fmodf(O.gait, 1.7f) < 1.15f;
-  float spd = O.mode == M_HUNT ? 2.3f : O.mode == M_PLAY ? 2.6f : O.mode == M_STARTLED ? 3.2f : 1.4f;
+  O.gait += dt; bool dash = O.mode == M_HUNT || O.mode == M_PLAY || O.mode == M_STARTLED || O.mode == M_SLEEP || O.mode == M_POOL || fmodf(O.gait, 1.7f) < 1.15f;
+  float spd = O.mode == M_HUNT ? 2.3f : O.mode == M_PLAY || O.mode == M_POOL ? 2.6f : O.mode == M_STARTLED ? 3.2f : 1.4f;
   float tv = mv && dash ? sgn(dx) * min(max(fabsf(dx) * .09f, .7f), spd) : 0;
   O.vx += (tv - O.vx) * min(1.f, .3f * f); O.x += O.vx * f;
   if (O.x < 56) { O.x = 56; O.vx = 0; } if (O.x > 275) { O.x = 275; O.vx = 0; }
@@ -529,6 +681,7 @@ void step(float dt) {
     huntI = 0;
     for (int i = 1; i < nCrabs; i++) if (fabsf(crabs[i].x - O.x) < fabsf(crabs[huntI].x - O.x)) huntI = i;
   }
+  updJar(dt, f); updRope(dt, f); updPool(dt, f);
   for (int i = 0; i < bubbles.n; i++) { bubbles[i].y -= .55f * f; bubbles[i].x += sinf(t * 3 + bubbles[i].ph) * .2f * f; }
   for (int i = bubbles.n - 1; i >= 0; i--) if (bubbles[i].y < -6) bubbles.erase(i);
   for (int i = 0; i < hearts.n; i++) { hearts[i].y -= .5f * f; hearts[i].l -= dt * .7f; }
@@ -556,7 +709,7 @@ void step(float dt) {
 
 void setPet(PetKind k) {
   kind = k; S = &pets[k];
-  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1;
+  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1; jar.on = rope.on = pool.on = false;
   O = Pet();
   O.y = wolfLike() ? GY - 32 : 110; O.mode = lights ? M_IDLE : M_SLEEP; O.restX = wolfLike() ? 84 : 250;
   hist.n = 0;
