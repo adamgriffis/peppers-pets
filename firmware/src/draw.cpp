@@ -145,6 +145,12 @@ void armsUpdate(float dt) {
     ang += O.rot;  // the arms turn with the body
     float txp = bx + cosf(ang) * dist, typ = by + sinf(ang) * dist;
     if (A.dart > 0 && sw < .2f) { txp += A.dx; typ += A.dy; }
+    // exploring a side wall: the arms fan out along the glass, up and down, and creep a little
+    if (O.mode == M_WALL && O.wallK > 0) {
+      float u = O.wallS < 0 ? i / 7.f : (7 - i) / 7.f, gx = O.wallS < 0 ? 3 : 317, gy = O.y - 34 + u * 68 + 3 * sinf(t * 1.3f + ph);
+      float ex = gx - bx, ey = gy - by, ed = hypotf(ex, ey), mx = len * .97f; if (ed > mx) { ex *= mx / ed; ey *= mx / ed; }
+      txp += (bx + ex - txp) * O.wallK; typ += (by + ey - typ) * O.wallK;
+    }
     // the two front arms reach for food or toys within range, only while still
     if ((i == 3 || i == 4) && !sl && sw < .5f) {
       float gx, gy; bool has = false;

@@ -275,6 +275,13 @@ static void octoAI(float dt, float f) {
       O.camoK = clampf(O.camoK + (near ? dt * .6f : 0), 0, 1); if (near) O.camoT -= dt;
       if (O.blink > 1.8f) O.blink = rnd(.5f, 1.8f);
       if (O.camoT <= 0) { O.mode = M_IDLE; O.timer = rnd(2, 4); say("%s drops the disguise and goes back to exploring.", nm()); }
+    } else if (O.mode == M_WALL) {  // exploring the side of the tank: clings to the glass, arms spread along it, and creeps up and down
+      float wx = O.wallS < 0 ? 30 : 290;
+      if (O.wallK > 0 || (fabsf(wx - O.x) < 8 && fabsf(O.wallY - O.y) < 12)) {
+        O.wallK = clampf(O.wallK + dt * 1.2f, 0, 1); O.wallT -= dt;
+        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .45f * f, 60, 170); O.tx = O.x; O.ty = O.y;
+      } else { O.tx = wx; O.ty = O.wallY; }
+      if (O.wallT <= 0) { O.mode = M_IDLE; O.wallK = 0; O.timer = rnd(2, 4); say("%s lets go of the glass and swims off.", nm()); }
     } else {
       // hides about a fifth of the time
       if (O.nextHide < 0) O.nextHide = t + rnd(25, 45);
@@ -282,17 +289,24 @@ static void octoAI(float dt, float f) {
         O.spot = (int)rnd(0, camoN) % camoN; O.mode = M_CAMO; O.camoK = 0; O.camoT = O.hideLen = rnd(9, 15); O.nextHide = t + O.hideLen * 5;
         say("%s settles against the reef and starts changing color to match it.", nm());
       }
-      if (O.mode != M_CAMO) idleWander(40, 280, 55, 175);
+      // and every so often goes to explore one of the side walls
+      if (O.nextWall < 0) O.nextWall = t + rnd(8, 15);
+      if (O.mode == M_IDLE && O.timer <= 0 && t >= O.nextWall && rnd(0, 1) < .5f) {
+        O.mode = M_WALL; O.wallS = rnd(0, 1) < .5f ? -1 : 1; O.wallY = rnd(70, 150); O.wallT = rnd(8, 13); O.wallK = 0; O.wallPh = rnd(0, TAU); O.nextWall = t + rnd(25, 45);
+        say("%s swims over to explore the side of the tank.", nm());
+      }
+      if (O.mode != M_CAMO && O.mode != M_WALL) idleWander(40, 280, 55, 175);
     }
   }
   // jet propulsion: thrust comes in pulses
   float dx = O.tx - O.x, dy = O.ty - O.y, d = hypotf(dx, dy); if (d == 0) d = 1;
-  bool mv = d > 5 && O.mode != M_EAT;
+  // close to his bed he stops jetting and just settles in (jetting at that range overshot, so he rocked to and fro all night)
+  bool settle = O.mode == M_SLEEP && d < 24, mv = d > 5 && O.mode != M_EAT && !settle;
   O.pulse += dt * (mv ? (O.mode == M_STARTLED || O.mode == M_POUNCE || O.mode == M_PANIC ? 11 : O.mode == M_STALK ? 3.5f : 7.5f) : 2.2f);
   // Before swimming down Pip turns over so the mantle leads (as a real octopus jets
   // mantle-first), and turns back upright once he stops or heads up again.
   bool down = mv && dy / d > .55f && O.mode != M_STALK && O.mode != M_POUNCE && O.mode != M_CAMO && !octoBedded();
-  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : 0;
+  float rotT = down ? (O.rot < 0 || (O.rot == 0 && dx < 0) ? -PI : PI) : O.mode == M_WALL && O.wallK > 0 ? -O.wallS * .95f : 0;  // on the glass he turns his arms toward it
   O.rot += (rotT - O.rot) * min(1.f, dt * 3.2f);
   if (fabsf(O.rot - rotT) < .01f) O.rot = rotT;
   bool aligned = fabsf(O.rot - rotT) < .35f;
@@ -304,8 +318,11 @@ static void octoAI(float dt, float f) {
   if (O.mode == M_CAMO && O.camoK > 0) {
     O.vx = O.vy = 0; const CamoSpot& sp = camo[O.spot];
     O.x += (sp.x - O.x) * min(1.f, .08f * f); O.y += (sp.y - O.y) * min(1.f, .08f * f);
+  } else if (O.mode == M_WALL && O.wallK > 0) {
+    O.vx = O.vy = 0; O.x += ((O.wallS < 0 ? 30 : 290) - O.x) * min(1.f, .08f * f); O.y += (O.wallY - O.y) * min(1.f, .05f * f);
   } else O.vy += sinf(t * 1.6f) * .012f * f * (O.mode == M_SLEEP ? .3f : 1);
-  float dr = powf(.9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
+  float dr = powf(settle ? .8f : .9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
+  if (settle) { float e = min(1.f, .03f * f); O.x += dx * e; O.y += dy * e; }
   if (O.x < 30) { O.x = 30; O.vx = 0; } if (O.x > 290) { O.x = 290; O.vx = 0; } if (O.y < 38) { O.y = 38; O.vy = 0; }
   O.crabEat = max(0.f, O.crabEat - dt);
   float ymax = O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO ? 212 : 182;

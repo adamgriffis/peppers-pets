@@ -8,7 +8,7 @@
 #define GY 214  // ground line for the wolf and the dragon
 
 enum PetKind : uint8_t { OCTO = 0, WOLF = 1, DRAGON = 2 };
-enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC };
+enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC, M_WALL };
 
 struct Stats { float full, happy, energy; };
 struct Col { float r, g, b; };
@@ -47,6 +47,7 @@ struct Pet {
   float flash = 0, joy = 0, restX = 252, lx = 0, ly = 0, bub = 1, zz = 1, dir = 1, walk = 0, jy = 0, jvy = 0, idleT = 0, wag = 0;
   // octopus
   float camoK = 0, camoT = 0, hideLen = 0, nextHide = -1, mot = 0.6f, ma = 0; int spot = -1;
+  float wallK = 0, wallT = 0, wallY = 110, wallPh = 0, wallS = 1, nextWall = -1;  // exploring a side wall
   float rot = 0;  // octopus body turn: 0 mantle up, +-PI mantle down (flips before swimming down)
   // wolf
   float stillT = 0, dayHowlT = -1; int wrow = 0;

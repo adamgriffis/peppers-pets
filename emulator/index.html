@@ -293,6 +293,7 @@ function moodLine(){
  if(O.mode==='camo')return O.camoK>.8?`${nm()} is hiding in plain sight. Watch for the blink.`:`${nm()} is changing color to match the reef.`;
  if(O.mode==='bask')return`${nm()} is basking on the warm rock.`;
  if(O.mode==='panic')return`${nm()} is hiding at the top until the crabs leave.`;
+ if(O.mode==='wall')return`${nm()} is exploring the side of the tank, arms spread up the glass.`;
  if(O.mode==='stalk')return`${nm()} is stalking the crab, going dark to blend in.`;
  if(O.mode==='pounce')return`${nm()} pounces on the crab!`;
  if(O.mode==='hunt')return`${nm()} ${tx('hunt')}`;
@@ -433,25 +434,37 @@ function octoAI(dt,f){
   }else if(O.mode==='camo'){const sp=O.spot;O.tx=sp.x;O.ty=sp.y;const near=Math.hypot(sp.x-O.x,sp.y-O.y)<8;
     O.camoK=clamp(O.camoK+(near?dt*.6:0),0,1);if(near)O.camoT-=dt;if(O.blink>1.8)O.blink=rnd(.5,1.8);
     if(O.camoT<=0){O.mode='idle';O.timer=rnd(2,4);say(`${nm()} drops the disguise and goes back to exploring.`)}}
+  else if(O.mode==='wall'){ // exploring the side of the tank: clings to the glass, arms spread up it, and creeps along
+   const wx=O.wallS<0?30:290;
+   if(O.wallK>0||(Math.abs(wx-O.x)<8&&Math.abs(O.wallY-O.y)<12)){O.wallK=clamp(O.wallK+dt*1.2,0,1);O.wallT-=dt;O.wallY=clamp(O.wallY+Math.sin(t*.35+O.wallPh)*.45*f,60,170);O.tx=O.x;O.ty=O.y}
+   else{O.tx=wx;O.ty=O.wallY}
+   if(O.wallT<=0){O.mode='idle';O.wallK=0;O.timer=rnd(2,4);say(`${nm()} lets go of the glass and swims off.`)}}
   else{
    // hides about a fifth of the time: each hide is followed by four times as long out in the open
    if(O.nextHide==null)O.nextHide=t+rnd(25,45);
    if(O.mode==='idle'&&O.timer<=0&&t>=O.nextHide&&Math.random()<.6){const sp=camoSpots();if(sp.length){O.spot=sp[(Math.random()*sp.length)|0];O.mode='camo';O.camoK=0;O.camoT=O.hideLen=rnd(9,15);O.nextHide=t+O.hideLen*5;say(`${nm()} settles against the reef and starts changing color to match it.`)}}
-   if(O.mode!=='camo')idleWander(40,280,55,175)}
+   // and every so often goes to explore one of the side walls
+   if(O.nextWall==null)O.nextWall=t+rnd(8,15);
+   if(O.mode==='idle'&&O.timer<=0&&t>=O.nextWall&&Math.random()<.5){O.mode='wall';O.wallS=Math.random()<.5?-1:1;O.wallY=rnd(70,150);O.wallT=rnd(8,13);O.wallK=0;O.wallPh=rnd(0,TAU);O.nextWall=t+rnd(25,45);say(`${nm()} swims over to explore the side of the tank.`)}
+   if(O.mode!=='camo'&&O.mode!=='wall')idleWander(40,280,55,175)}
  }
  // jet propulsion: thrust comes in pulses
- const dx=O.tx-O.x,dy=O.ty-O.y,d=Math.hypot(dx,dy)||1,mv=d>5&&O.mode!=='eat';
+ const dx=O.tx-O.x,dy=O.ty-O.y,d=Math.hypot(dx,dy)||1;
+ // close to his bed he stops jetting and just settles in (jetting at that range overshot, so he rocked to and fro all night)
+ const settle=O.mode==='sleep'&&d<24,mv=d>5&&O.mode!=='eat'&&!settle;
  O.pulse+=dt*(mv?(O.mode==='startled'||O.mode==='pounce'||O.mode==='panic'?11:O.mode==='stalk'?3.5:7.5):2.2);
  // before swimming down Pip turns over so the mantle leads (a real octopus jets mantle-first),
  // and turns back upright once he stops or heads up again
  const down=mv&&dy/d>.55&&O.mode!=='stalk'&&O.mode!=='pounce'&&O.mode!=='camo'&&!octoBedded();
- O.rot=O.rot||0;const rotT=down?(O.rot<0||(O.rot===0&&dx<0)?-Math.PI:Math.PI):0;
+ O.rot=O.rot||0;const rotT=down?(O.rot<0||(O.rot===0&&dx<0)?-Math.PI:Math.PI):O.mode==='wall'&&O.wallK>0?-O.wallS*.95:0; // on the glass he turns his arms toward it
  O.rot+=(rotT-O.rot)*Math.min(1,dt*3.2);if(Math.abs(O.rot-rotT)<.01)O.rot=rotT;
  if(mv&&Math.abs(O.rot-rotT)<.35){const th=Math.max(0,Math.sin(O.pulse))**2*({startled:1.9,panic:1.7,pounce:2,stalk:.5,hunt:.85,play:.8}[O.mode]||.55);O.vx+=dx/d*th*f;O.vy+=dy/d*th*f}
  // hiding: pinned to the spot, no drift
  if(O.mode==='camo'&&O.camoK>0){O.vx=O.vy=0;O.x+=(O.spot.x-O.x)*Math.min(1,.08*f);O.y+=(O.spot.y-O.y)*Math.min(1,.08*f)}
+ else if(O.mode==='wall'&&O.wallK>0){O.vx=O.vy=0;O.x+=((O.wallS<0?30:290)-O.x)*Math.min(1,.08*f);O.y+=(O.wallY-O.y)*Math.min(1,.05*f)}
  else O.vy+=Math.sin(t*1.6)*.012*f*(O.mode==='sleep'?.3:1);
- const dr=Math.pow(.9,f);O.vx*=dr;O.vy*=dr;O.x+=O.vx*f;O.y+=O.vy*f;
+ const dr=Math.pow(settle?.8:.9,f);O.vx*=dr;O.vy*=dr;O.x+=O.vx*f;O.y+=O.vy*f;
+ if(settle){const e=Math.min(1,.03*f);O.x+=dx*e;O.y+=dy*e}
  if(O.x<30){O.x=30;O.vx=0}if(O.x>290){O.x=290;O.vx=0}if(O.y<38){O.y=38;O.vy=0}
  O.crabEat=Math.max(0,(O.crabEat||0)-dt);const ymax=O.mode==='pounce'||O.crabEat>0||O.mode==='camo'?212:182;
  if(O.y>ymax){O.y+=(ymax-O.y)*Math.min(1,.12*f);O.vy=Math.min(O.vy,0)}
@@ -640,6 +653,10 @@ function updArms(dt){
   let txp=bx+Math.cos(ang)*dist,typ=by+Math.sin(ang)*dist;
   if(A.dart>0&&sw<.2){txp+=A.dx;typ+=A.dy}
   // the two front arms reach for food or toys within range, only while still
+  // exploring a side wall: the arms fan out along the glass, up and down, and creep a little
+  if(O.mode==='wall'&&O.wallK>0){const u=O.wallS<0?i/7:(7-i)/7,gx=O.wallS<0?3:317,gy=O.y-34+u*68+3*Math.sin(t*1.3+ph);
+   let ex=gx-bx,ey=gy-by;const ed=Math.hypot(ex,ey),mx=len*.97;if(ed>mx){ex*=mx/ed;ey*=mx/ed}
+   txp+=(bx+ex-txp)*O.wallK;typ+=(by+ey-typ)*O.wallK}
   const goal=(i===3||i===4)?(fd||ty):null;
   if(goal&&!sl&&sw<.5&&Math.hypot(goal.x-bx,goal.y-by)<len*.95){txp=goal.x;typ=goal.y}
   // swimming: all arms move as one, fanned behind the body, opening on the refill and snapping shut on the jet
