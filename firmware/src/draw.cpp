@@ -1,4 +1,4 @@
-// Drawing for the scenes and the three pets. Ported from the drawing half of
+// Drawing for the scenes and the five pets. Ported from the drawing half of
 // emulator/index.html, call for call, through the Gfx wrapper in gfx.h.
 #include "world.h"
 #include "gfx.h"
@@ -604,6 +604,9 @@ static void drawDragon() {
   }
 }
 
+#include "ant_draw.inc"
+#include "drake_draw.inc"
+
 // ---------- HUD, caption, frame ----------
 static void drawHud() {
   float d = g.dim; g.dim = max(d, .6f);
@@ -715,26 +718,34 @@ void draw() {
   static bool init = false;
   if (!init) { ambientInit(); octoTablesInit(); desertInit(); init = true; }
   static float lastT = 0; float f = (t - lastT) * 30; lastT = t; stepMotes(f);
-  g.n = 0; g.dim = lights ? 1 : (wolfLike() ? .9f : .38f);
+  g.n = 0; g.dim = lights ? 1 : (wolfLike() && !isAnt() ? .9f : .38f);
   g.fillScreen(0);
   if (!wolfLike()) for (auto& p : motes) g.drawPixel(p.x, p.y, rgbf({70, 110, 170}, p.b));
-  if (isDragon()) drawDesert();
+  if (isAnt()) drawAntFarm();
+  else if (isDrake()) drawCove();
+  else if (isDragon()) drawDesert();
   else if (wolfLike()) drawPaintedForest();
   else drawReef();
   for (int i = 0; i < food.n; i++) {
     Food& p = food[i]; float k = p.rest > 3 && !wolfLike() ? max(.2f, 1 - (p.rest - 3) / 3) : 1;
-    if (isDragon()) drawCricket(p);
+    if (isAnt()) drawCrumb(p);
+    else if (isDrake()) drawFish(p);
+    else if (isDragon()) drawCricket(p);
     else if (wolfLike()) { g.fillEllipse(p.x, p.y - 1, 5, 3, rgbf({190, 60, 60}, k)); g.fillCircle(p.x + 6, p.y - 2, 1.5f, rgb(235, 230, 220)); g.fillCircle(p.x + 6, p.y + 1, 1.5f, rgb(235, 230, 220)); }
     else { g.fillCircle(p.x, p.y, 2, rgbf({255, 150, 70}, k)); g.drawPixel(p.x - 1, p.y - 1, rgbf({255, 220, 170}, k)); }
   }
   for (int i = 0; i < toys.n; i++) {
     Toy& b = toys[i];
-    if (b.kind == T_FLY) drawFly(b);
+    if (b.kind == T_LEAF) { if (!b.held) drawLeaf(b.x, b.y, sinf(t * 2 + b.ph) * .3f, 1.1f); }
+    else if (b.kind == T_BALLOON) drawBalloon(b);
+    else if (b.kind == T_FLY) drawFly(b);
     else if (b.kind == T_BALL) { if (!b.held) drawBall(b); }
     else { g.fillCircle(b.x, b.y, b.r, rgb(10, 50, 70)); g.drawCircle(b.x, b.y, b.r, rgb(120, 235, 255)); g.drawPixel(b.x - b.r * .4f, b.y - b.r * .4f, rgb(230, 255, 255)); }
   }
   if (!wolfLike()) for (int i = 0; i < nCrabs; i++) drawCrab(crabs[i]);
-  if (isDragon()) { drawPoolBack(); drawDragon(); drawPoolFront(); }
+  if (isAnt()) { drawSugar(); drawAnt(); }
+  else if (isDrake()) { drawLanterns(); drawDrake(); drawBolts(); }
+  else if (isDragon()) { drawPoolBack(); drawDragon(); drawPoolFront(); }
   else if (wolfLike()) { drawSheetWolf(); drawRope(); for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALL && toys[i].held) drawBall(toys[i]); drawForeGrass(); }
   else {  // in front of the jar while working on it, behind the glass once inside
     bool jb = jar.on && jar.ph != JP_INSIDE && jar.ph != JP_SQUEEZE && jar.ph != JP_LEAVE;

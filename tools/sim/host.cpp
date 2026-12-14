@@ -14,6 +14,7 @@ uint32_t micros() { return fakeMs * 1000; }
 static std::mt19937 rng(12345);
 uint32_t esp_random() { return rng(); }
 void playHowl() {}
+void crunch(float, float) {}
 
 Assets art;
 static const uint16_t* loadBin(const std::string& path) {
@@ -47,16 +48,16 @@ int main(int argc, char** argv) {
   if (!spr.createSprite(SCR_W, SCR_H)) { ::printf("sprite alloc failed\n"); return 1; }
   g.s = &spr; loadAssets();
   struct Shot { float at; const char* name; };
-  for (int pk = 0; pk < 3; pk++) for (int hv = 0; hv < 2; hv++) {
+  for (int pk = 0; pk < NPETS; pk++) for (int hv = 0; hv < 2; hv++) {
     holo = hv; lights = true; kind = (PetKind)pk; t = 0; fakeMs = 0;
     worldInit();
-    const char* pn[3] = {"octo", "wolf", "dragon"};
+    const char* pn[NPETS] = {"octo", "wolf", "dragon", "ant", "drake"};
     double total = 0; int frames = 0;
     for (int f = 0; f < 30 * 70; f++) {
       float sec = f / 30.f; fakeMs = (uint32_t)(sec * 1000);
       if (f == 30 * 4) actFeed();
       if (f == 30 * 14) actPlay();
-      if (f == 30 * 24) actCrab();
+      if (f == 30 * 24) { if (pk >= 3) actCombo(); else actCrab(); }
       if (f == 30 * 40) actPet();
       if (f == 30 * 52) actLights();
       step(1 / 30.f); draw(); frames++;

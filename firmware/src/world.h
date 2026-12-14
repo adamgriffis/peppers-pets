@@ -5,10 +5,14 @@
 #include <math.h>
 
 #define TAU 6.28318530718f
-#define GY 214  // ground line for the wolf and the dragon
+#define GY 214  // ground line for the wolf and the dragons
+#define AY 150  // the soil surface in the ant farm
 
-enum PetKind : uint8_t { OCTO = 0, WOLF = 1, DRAGON = 2 };
-enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC, M_WALL, M_JAR, M_TUG, M_POOL };
+enum PetKind : uint8_t { OCTO = 0, WOLF = 1, DRAGON = 2, ANT = 3, DRAKE = 4 };
+const int NPETS = 5;
+enum Mode : uint8_t { M_IDLE, M_WANDER, M_HUNT, M_PLAY, M_SLEEP, M_STARTLED, M_EAT, M_STALK, M_POUNCE, M_CAMO, M_HOWL, M_BASK, M_BOB, M_WAVE, M_PANIC, M_WALL, M_JAR, M_TUG, M_POOL,
+  M_CARRY, M_PARADE, M_SUGAR, M_GROOM, M_EXPLORE,  // ant
+  M_FLY, M_AIM, M_LANTERN };                          // black dragon
 
 struct Stats { float full, happy, energy; };
 struct Col { float r, g, b; };
@@ -24,12 +28,13 @@ struct Pool {
 };
 
 struct Food { float x = 0, y = 0, vx = 0, vy = 0, ph = 0, rest = 0, hop = -1, d = 1; uint32_t id = 0; };
-enum ToyKind : uint8_t { T_BUBBLE, T_BALL, T_FLY };
+enum ToyKind : uint8_t { T_BUBBLE, T_BALL, T_FLY, T_LEAF, T_BALLOON };
 struct Toy {
   ToyKind kind = T_BUBBLE;
   float x = 0, y = 0, vx = 0, vy = 0, r = 4, ph = 0;
   bool held = false; float hold = 0, lift = 0, gx = 0, gy = 0;  // ball in the mouth
   float life = 0, wt = 0, wx = 0, wy = 0;                       // fly
+  float vyr = 0; Col c{240, 80, 80};                            // leaf fall speed, balloon colour
 };
 struct Heart { float x = 0, y = 0, l = 1; };
 struct Spark { float x = 0, y = 0, vx = 0, vy = 0, l = 1; Col c{255, 255, 255}; };
@@ -69,13 +74,18 @@ struct Pet {
   // dragon
   float ht = 0.45f, bd = 0, bk = 0, gape = 0, tongue = 0, aim = 0; bool hasAim = false;
   float baskT = 0, gait = 0, tg[2] = {0, 0}; uint32_t prey = 0;
+  // ant: trips down a tunnel, what it carries, its heading (it tilts along the tunnels)
+  bool tripOn = false, tripTurned = false; uint8_t tripPath = 0, tripPh = 0, tripCb = 0; float tripU = 0, tripL = 0, tripW = 0;
+  uint8_t carry = 0; float ang = 0, ad = 1, ax = 160, ay = 150, rear = 0, paradeT = 0, cx = 160, cy = 120; bool ug = false;
+  // black dragon: flight, wings, plasma glow, sitting
+  bool flying = false; float ta = 0, va = 0, fk = 0, flap = 0, glow = 0, sitK = 0, mx = 160, my = 120; float wp[3][2]; int nwp = 0;
 };
 
 // colour history so a colour change can travel down the octopus (colAt)
 struct ColHist { float t[64]; Col c[64]; int n = 0; };
 
 extern PetKind kind;
-extern Stats pets[3];
+extern Stats pets[NPETS];
 extern Stats* S;
 extern Pet O;
 extern ColHist hist;
@@ -92,12 +102,26 @@ const int MAX_CRABS = 12;
 extern Crab crabs[MAX_CRABS]; extern int nCrabs, huntI;  // huntI: the crab Pip is hunting, -1 if none
 extern CamoSpot camo[6]; extern int camoN;
 extern Jar jar; extern Rope rope; extern PoolT pool;
+
+// ---------- the ant farm and the black dragon's cove ----------
+struct P2 { float x, y; };
+static const P2 TUN_BED[4] = {{226, AY}, {240, 172}, {258, 194}, {290, 206}};   // the nest chamber
+static const P2 TUN_STORE[4] = {{94, AY}, {80, 172}, {64, 194}, {46, 205}};     // the food store
+static const P2 TUN_SIDE[3] = {{247, 183}, {214, 192}, {192, 206}};             // a side gallery, for looks
+struct SugarT { bool on = false; float x = 0, y = 0, vy = 0, k = 0, nib = 0; int n = 3; uint8_t ph = 0; };  // ph 0 drop, 1 rest, 2 done
+struct Lantern { float x, y, hy, k, ch, ph; bool lit; };
+struct LanternsT { bool on = false; uint8_t ph = 0; int i = 0; Lantern L[3]; };  // ph 0 in, 1 wait, 2 done
+struct Bolt { float x, y, v; bool small; int tg; float tr[5][2]; int ntr; };     // tg: toy index, or -1-lantern
+extern SugarT sugar; extern LanternsT lanterns; extern Bolt bolts[4]; extern int nBolts; extern int antStore;
+const float CAVE_X = 268;
 void shrimpPos(float& x, float& y, float& d);
 extern char caption[96]; extern float msgT; extern bool captionHearts;
 
 static inline bool wolfLike() { return kind != OCTO; }  // any pet that walks on the ground
 static inline bool isWolf() { return kind == WOLF; }
 static inline bool isDragon() { return kind == DRAGON; }
+static inline bool isAnt() { return kind == ANT; }
+static inline bool isDrake() { return kind == DRAKE; }
 static inline float clampf(float v, float a = 0, float b = 100) { return v < a ? a : v > b ? b : v; }
 static inline float sgn(float v) { return v < 0 ? -1.f : 1.f; }
 float rnd(float a, float b);

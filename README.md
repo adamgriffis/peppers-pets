@@ -4,11 +4,13 @@ A digital pet for a Pepper's ghost "hologram" cube. The screen lies face up unde
 clear cube. A sheet of acrylic at 45 degrees reflects the pet, so it seems to float
 in the cube.
 
-There are three pets:
+There are five pets:
 
 - **Pip**, an octopus on a reef. Pip swims by jet, hunts crabs, hides by changing colour, and inks if you poke too much.
 - **Ash**, a wolf pup in a forest. Ash chases a ball, howls, and sleeps in the den.
 - **Spike**, a bearded dragon in a desert. Spike basks on a rock, bobs, waves, and catches crickets and flies.
+- **Atom**, an ant in an ant farm. Atom carries crumbs down a tunnel to the food store, parades with a leaf, and sleeps in the nest chamber.
+- **Onyx**, a black dragon in a sea cove. Onyx flies loops, shoots blue plasma bolts at balloons, and sleeps in a cave under one wing.
 
 This repository has two parts:
 
@@ -137,7 +139,7 @@ The firmware saves the pet's stats and all settings to flash every minute and af
 - **Hologram art** (default on). The pet uses the art painted on black. Black is invisible in the cube, so only the pet and its scene glow. Send `v` for the full-colour backdrops.
 - **Pet time** (default 1x). Stats change in real time. Use 10x or 60x to test hunger and sleep quickly.
 - **Meters and captions** (default on). Three stat bars in the corner and short messages along the bottom.
-- **Names.** Pip, Ash and Spike.
+- **Names.** Pip, Ash, Spike, Atom and Onyx.
 
 ## How it works
 

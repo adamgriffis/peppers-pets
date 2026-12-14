@@ -47,7 +47,7 @@ static void save() {
 static void load() {
   prefs.begin("pets", true);
   if (prefs.getUChar("ver", 0) == 1) {
-    kind = (PetKind)min<uint8_t>(2, prefs.getUChar("pet", DEFAULT_PET));
+    kind = (PetKind)min<uint8_t>(NPETS - 1, prefs.getUChar("pet", DEFAULT_PET));
     mirror = prefs.getBool("mirror", DEFAULT_MIRROR);
     invertPanel = prefs.getBool("invert", LCD_INVERT_DEFAULT);
     holo = prefs.getBool("holo", DEFAULT_HOLO);
@@ -56,7 +56,8 @@ static void load() {
     timeScale = prefs.getFloat("tscale", DEFAULT_TIME_SCALE);
     soundOn = prefs.getBool("sound", true);
     volume = prefs.getFloat("volume", 1);
-    if (prefs.getBytesLength("stats") == sizeof pets) prefs.getBytes("stats", pets, sizeof pets);
+    size_t n = prefs.getBytesLength("stats");  // older saves hold fewer pets: keep theirs, new pets start fresh
+    if (n && n <= sizeof pets && n % sizeof(Stats) == 0) prefs.getBytes("stats", pets, n);
   } else kind = (PetKind)DEFAULT_PET;
   prefs.end();
 }
@@ -81,7 +82,7 @@ struct LcdLock {
 };
 
 static void applyRotation() { LcdLock l; lcd->setRotation(LCD_ROTATION + (mirror ? 4 : 0)); }
-static void nextPet() { setPet((PetKind)((kind + 1) % 3)); save(); }
+static void nextPet() { setPet((PetKind)((kind + 1) % NPETS)); save(); }
 static void toggleMirror() { mirror = !mirror; applyRotation(); Serial.printf("Mirror %s\n", mirror ? "on" : "off"); save(); }
 
 // ---------- buttons ----------
@@ -166,7 +167,7 @@ void setup() {
     prefs.putBool("quick", !rstPressed); prefs.end();  // after a double-tap, the next press starts over
     quickPending = !rstPressed;
   }
-  if (rstPressed) { kind = (PetKind)((kind + 1) % 3); Serial.println("RST double-tap: next pet"); }
+  if (rstPressed) { kind = (PetKind)((kind + 1) % NPETS); Serial.println("RST double-tap: next pet"); }
   for (auto& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   delay(5);
   // A button held (or a pin pulled low by something else) at power-up would fire on its

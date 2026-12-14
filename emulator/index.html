@@ -134,7 +134,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
 </div>
 <aside>
  <div class="card">
-  <div class="row" style="margin-top:0">Pet<div class="seg" data-k="pet"><button data-v="octopus">Octopus</button><button data-v="wolf">Grey wolf</button><button data-v="dragon">Bearded dragon</button></div></div>
+  <div class="row" style="margin-top:0">Pet<div class="seg" data-k="pet"><button data-v="octopus">Octopus</button><button data-v="wolf">Grey wolf</button><button data-v="dragon">Bearded dragon</button><button data-v="ant">Ant</button><button data-v="drake">Black dragon</button></div></div>
   <input id="nm" value="Pip" maxlength="14" aria-label="Pet name">
   <p id="msg" aria-live="polite">Pip is exploring the tank.</p>
   <div class="bar"><span style="text-align:start;color:var(--ink)">Fullness</span><i><b id="bF" style="background:#ff9a3c"></b></i><span id="vF">0</span></div>
@@ -257,9 +257,9 @@ const g={n:0,dim:1,
 };
 
 // ---------- state ----------
-const DEFS={octopus:{name:'Pip',full:80,happy:75,energy:90},wolf:{name:'Ash',full:80,happy:75,energy:90},dragon:{name:'Spike',full:80,happy:75,energy:90}};
+const DEFS={octopus:{name:'Pip',full:80,happy:75,energy:90},wolf:{name:'Ash',full:80,happy:75,energy:90},dragon:{name:'Spike',full:80,happy:75,energy:90},ant:{name:'Atom',full:80,happy:75,energy:90},drake:{name:'Onyx',full:80,happy:75,energy:90}};
 const OPT={snd:'on',art:'codex',pet:'octopus',view:'screen',size:'fit',pal:'color',fps:'30',sp:'10',hud:true,dec:true};
-let pets={octopus:{...DEFS.octopus},wolf:{...DEFS.wolf},dragon:{...DEFS.dragon}},opt={...OPT},lastSave=Date.now();
+let pets={octopus:{...DEFS.octopus},wolf:{...DEFS.wolf},dragon:{...DEFS.dragon},ant:{...DEFS.ant},drake:{...DEFS.drake}},opt={...OPT},lastSave=Date.now();
 try{const s=JSON.parse(localStorage.getItem('octopet.v1')||'null');
  if(s){opt={...OPT,...s.opt};
   if(s.pets){for(const k in pets)pets[k]={...pets[k],...(s.pets[k]||{})};lastSave=s.last||lastSave}
@@ -267,12 +267,14 @@ try{const s=JSON.parse(localStorage.getItem('octopet.v1')||'null');
 {const mins=Math.min(720,Math.max(0,(Date.now()-lastSave)/60000));for(const p of Object.values(pets)){delete p.last;p.full=clamp(p.full-mins*.3);p.happy=clamp(p.happy-mins*.25);p.energy=clamp(p.energy+mins*.5)}}
 let S=pets[opt.pet]||pets.octopus;
 const save=()=>{try{localStorage.setItem('octopet.v1',JSON.stringify({pets,opt,last:Date.now()}))}catch(e){}};
-const isWolf=()=>opt.pet==='wolf',isDragon=()=>opt.pet==='dragon',wolf=()=>opt.pet!=='octopus'; // wolf(): any pet that walks on the ground
+const isWolf=()=>opt.pet==='wolf',isDragon=()=>opt.pet==='dragon',isAnt=()=>opt.pet==='ant',isDrake=()=>opt.pet==='drake',wolf=()=>opt.pet!=='octopus'; // wolf(): any pet that walks on the ground
 
 const TX={
  octopus:{food:'pellet',rest:'curls up by the rock',poked:'inked! Too many pokes.',explore:'is exploring the tank.',toy:'Bubbles! {n} wants to pop them.',hunt:'is chasing a pellet.',play:'is popping bubbles.',happy:'is happy and showing off its colors.',tip:'Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks.'},
  wolf:{food:'chunk of meat',rest:'howls at the moon, then curls up by the den',poked:'growls. Too many pokes!',explore:'is patrolling the forest.',toy:'Ball! {n} is off like a shot.',hunt:'is trotting over to dinner.',play:'is chasing the ball.',happy:'is happy. Look at that tail go.',tip:'Tap the wolf to pet it. Tap anywhere else to drop food. Poke it too fast and it growls.'},
- dragon:{food:'cricket',rest:'heads for its burrow and settles down for the night',poked:'flares a black beard and gapes. Too many pokes!',explore:'is patrolling the desert.',toy:'A fly! {n} is tracking it.',hunt:'is stalking a cricket.',play:'is chasing the fly.',happy:'is warm and content.',tip:'Tap the dragon to stroke it. Tap anywhere else to drop a cricket. Poke it too fast and it flares its beard.'}
+ dragon:{food:'cricket',rest:'heads for its burrow and settles down for the night',poked:'flares a black beard and gapes. Too many pokes!',explore:'is patrolling the desert.',toy:'A fly! {n} is tracking it.',hunt:'is stalking a cricket.',play:'is chasing the fly.',happy:'is warm and content.',tip:'Tap the dragon to stroke it. Tap anywhere else to drop a cricket. Poke it too fast and it flares its beard.'},
+ ant:{food:'crumb',rest:'heads down the tunnel to the nest',poked:'rears up, opens its jaws and sprays. Too many pokes!',explore:'is exploring the ant farm.',toy:'A leaf! {n} wants to carry it.',hunt:'is hurrying over to a crumb.',play:'is going for the leaf.',happy:'is busy and happy.',tip:'Tap the ant to stroke it. Tap anywhere else to drop a crumb. Poke it too fast and it rears up and sprays.'},
+ drake:{food:'fish',rest:'heads back to its cave for the night',poked:'hisses and flares its wings. Too many pokes!',explore:'is prowling along the shore.',toy:'A balloon! {n} is lining up a shot.',hunt:'is padding over to a fish.',play:'is aiming at the balloon.',happy:'is purring like a giant cat.',tip:'Tap the dragon to scratch its chin. Tap anywhere else to drop a fish. Poke it too fast and it hisses.'}
 };
 const tx=k=>TX[opt.pet][k].replace('{n}',nm());
 
@@ -301,6 +303,15 @@ function moodLine(){
  if(O.mode==='wall')return`${nm()} is exploring the side of the tank, arms spread up the glass.`;
  if(O.mode==='stalk')return`${nm()} is stalking the crab, going dark to blend in.`;
  if(O.mode==='pounce')return`${nm()} pounces on the crab!`;
+ if(O.mode==='carry')return`${nm()} is carrying food down to the store.`;
+ if(O.mode==='parade')return`${nm()} is parading with the leaf held high.`;
+ if(O.mode==='sugar')return`${nm()} is taking the sugar cube apart, one grain at a time.`;
+ if(O.mode==='groom')return`${nm()} is cleaning its antennae.`;
+ if(O.mode==='explore')return`${nm()} is checking the tunnels.`;
+ if(O.mode==='fly')return`${nm()} is flying round the cove.`;
+ if(O.mode==='aim')return`${nm()} is charging a plasma bolt.`;
+ if(O.mode==='lantern')return`${nm()} is lighting the lanterns.`;
+ if(isDrake()&&O.mode==='idle'&&O.sitK>.8)return`${nm()} sits and watches the sea.`;
  if(O.mode==='hunt')return`${nm()} ${tx('hunt')}`;
  if(O.mode==='play')return`${nm()} ${tx('play')}`;
  if(S.happy>80)return`${nm()} ${tx('happy')}`;
@@ -317,7 +328,9 @@ function feed(x){
 function play(){
  if(O.mode==='sleep'){say(`${nm()} is asleep. Turn the lights on first.`);return}
  if(S.energy<12){say(`${nm()} is too tired to play.`);return}
- if(isDragon()){toys.length=0;const l=Math.random()<.5;toys.push({fly:1,x:l?-6:326,y:rnd(60,120),vx:0,vy:0,r:3,ph:rnd(0,TAU),life:16})}
+ if(isAnt()){if(O.carry==='leaf'){say(`${nm()} already has a leaf.`);return}toys.length=0;toys.push({leaf:1,own:1,x:rnd(50,270),y:-10,vy:.7,ph:rnd(0,TAU),r:8})}
+ else if(isDrake()){if(toys.some(p=>p.balloon)){say('There is already a balloon up.');return}toys.push({balloon:1,own:1,x:rnd(60,250),y:GY-6,vy:-.42,ph:rnd(0,TAU),r:7,c:[[240,80,80],[250,190,60],[90,200,120],[200,110,240]][(Math.random()*4)|0]})}
+ else if(isDragon()){toys.length=0;const l=Math.random()<.5;toys.push({fly:1,x:l?-6:326,y:rnd(60,120),vx:0,vy:0,r:3,ph:rnd(0,TAU),life:16})}
  else if(wolf()){toys.length=0;const l=O.x>160;toys.push({ball:1,x:l?24:296,y:110,vx:l?2.6:-2.6,vy:-3,r:4,ph:0})}
  else{spawnCrab(true);return} // Play sends Pip a crab to hunt (crabs no longer wander in on their own)
  say(tx('toy'));
@@ -454,7 +467,7 @@ function drawPoolFront(){const P=pool;if(!P)return;const s=P.s,rx=56*s+4,h=10*s,
  for(const d of P.drops){g.fillRect(d.x,d.y,2,2,rgb(190,230,255));g.drawPixel(d.x,d.y,rgb(255,255,255))}
 }
 // Feed and Play pressed together: a surprise for each pet (a shrimp jar, a rope, a paddling pool)
-function combo(){if(isDragon())dropPool();else if(wolf())dropRope();else dropJar()}
+function combo(){if(isAnt())dropSugar();else if(isDrake())dropLanterns();else if(isDragon())dropPool();else if(wolf())dropRope();else dropJar()}
 const act={feed:()=>feed(),play,lights:()=>setLights(!lights),crab:()=>spawnCrab(true),combo};
 document.querySelectorAll('[data-a]:not(.hb)').forEach(b=>b.addEventListener('click',()=>act[b.dataset.a]()));
 // Feed and Play fire when let go, so that holding both together can be told apart and gives the surprise instead
@@ -470,8 +483,8 @@ let taps=[];
 function tap(e){
  const c=e.currentTarget,r=c.getBoundingClientRect();
  const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
- const cx=wolf()?O.x+O.dir*8:O.x,cy=wolf()?GY-36-O.jy:O.y+4;
- if(Math.hypot(x-cx,y-cy)<(wolf()?36:30)){
+ const own=isAnt()||isDrake(),cx=own?O.cx??O.x:wolf()?O.x+O.dir*8:O.x,cy=own?O.cy??O.y:wolf()?GY-36-O.jy:O.y+4;
+ if(Math.hypot(x-cx,y-cy)<(isAnt()?26:isDrake()?40:wolf()?36:30)){
   if(O.mode==='sleep'){hearts.push({x:cx,y:cy-30,l:1});say(`${nm()} is asleep. Shh.`);return}
   const now=performance.now();taps=taps.filter(v=>now-v<1600);taps.push(now);
   if(taps.length>=4){
@@ -680,12 +693,12 @@ function step(dt){
  S.happy=clamp(S.happy-(.7+(S.full<25?.8:0)+(S.energy<20?.4:0))*m);
  S.energy=clamp(S.energy+(asleep?4:-.6)*m);
  O.timer-=dt;O.flash=Math.max(0,O.flash-dt*1.2);O.joy-=dt;
- if(isDragon())dragonAI(dt,f);else if(wolf())wolfAI(dt,f);else{octoAI(dt,f);updArms(dt)}
+ if(isAnt())antAI(dt,f);else if(isDrake())drakeAI(dt,f);else if(isDragon())dragonAI(dt,f);else if(wolf())wolfAI(dt,f);else{octoAI(dt,f);updArms(dt)}
  const look=nearest(food)||nearest(toys)||{x:O.tx,y:O.ty};
  O.lx+=(clamp((look.x-O.x)/40,-1,1)-O.lx)*.15*f;O.ly+=(clamp((look.y-O.y)/40,-1,1)-O.ly)*.15*f;
  O.blink-=dt;if(O.blink<0){O.bl=.13;O.blink=rnd(2,5)}O.bl-=dt;
 
- const floor=wolf()?GY-3:226;
+ const floor=isAnt()?AY-2:wolf()?GY-3:226;
  for(const p of food){if(p.y<floor){if(wolf())p.vy+=.12*f;p.y=Math.min(floor,p.y+p.vy*f);if(!wolf())p.x+=Math.sin(t*2+p.ph)*.25*f}else p.rest+=dt}
  for(let i=food.length;i--;)if(food[i].rest>(wolf()?20:6))food.splice(i,1);
  for(const p of toys){
@@ -694,7 +707,7 @@ function step(dt){
    if(p.y>GY-p.r){p.y=GY-p.r;p.vy*=-.68;p.vx*=.88;if(Math.abs(p.vy)<.7)p.vy=0}
    if(p.x<6||p.x>314){p.vx*=-1;p.x=clamp(p.x,6,314)}
    if(p.vy===0){p.vx*=Math.pow(.96,f);if(Math.abs(p.vx)<.05)p.vx=0}}
-  else{p.x+=Math.sin(t*.7+p.ph)*.3*f;p.y+=Math.cos(t*.9+p.ph)*.2*f}}
+  else if(!p.own){p.x+=Math.sin(t*.7+p.ph)*.3*f;p.y+=Math.cos(t*.9+p.ph)*.2*f}}
  if(!wolf()&&!(O.mode==='camo'&&O.camoK>.3)){O.bub-=dt;if(O.bub<0){O.bub=O.mode==='sleep'?rnd(3,6):rnd(.8,2.2);bubbles.push({x:O.x-O.lean*10+rnd(-6,6),y:O.y-28,r:rnd(1,2.6),ph:rnd(0,TAU)})}}
  // the crabs: Pip hunts one at a time; during a panic they all march off the far side
  for(let i=crabs.length;i--;){const c=crabs[i],panic=O.mode==='panic',hunted=c===crab&&/stalk|pounce/.test(O.mode),near=hunted&&Math.abs(c.x-O.x)<50;c.age+=dt;
@@ -710,7 +723,7 @@ function step(dt){
  for(const h of hearts){h.y-=.5*f;h.l-=dt*.7}
  for(const s of sparks){s.x+=s.vx*f;s.y+=s.vy*f;s.l-=dt*1.6}
  for(const k of ink){k.r+=k.vr*f*.5;k.x+=k.vx*f;k.y+=k.vy*f;k.l-=dt*.32}
- if(O.mode==='sleep'&&(isDragon()?dragonBedded():wolf()?wolfBedded():octoBedded())){O.zz-=dt;if(O.zz<0){O.zz=1.5;zs.push({x:O.x+(wolf()?O.dir*20:12),y:O.y-(wolf()?4:26),l:1})}}
+ if(O.mode==='sleep'&&(isAnt()?antBedded():isDrake()?drakeBedded():isDragon()?dragonBedded():wolf()?wolfBedded():octoBedded())){O.zz-=dt;if(O.zz<0){O.zz=1.5;zs.push({x:O.x+(wolf()?O.dir*20:12),y:O.y-(wolf()?4:26),l:1})}}
  for(const z of zs){z.y-=.35*f;z.x+=.15*f;z.l-=dt*.45}
  for(const a of[hearts,sparks,ink,zs])for(let i=a.length;i--;)if(a[i].l<=0)a.splice(i,1);
  for(const p of motes){p.y-=p.v*f;if(p.y<0){p.y=H;p.x=rnd(0,W)}}
@@ -1387,6 +1400,419 @@ function drawDragon(){
   g.fillPolygon(stroke([m,[x2,y2]],[3.2,2.6]),rgb(206,86,92));g.fillCircle(x2,y2,1.6,rgb(226,110,110))}
 }
 
+// ---------- ant (Feed + Play: a sugar cube) ----------
+// A worker ant in an ant farm. It walks the soil surface on a tripod gait, carries crumbs down a
+// tunnel to the food store, lifts a leaf over its head to play, sleeps in the nest chamber, and
+// rears up and sprays when poked too much. Same LovyanGFX calls as the other pets.
+const AY=150,ASC=1.15; // the soil surface; the ant's drawing scale
+const TUN_BED=[[226,AY],[240,172],[258,194],[290,206]];   // the nest chamber, where it sleeps
+const TUN_STORE=[[94,AY],[80,172],[64,194],[46,205]];     // the food store
+const TUN_SIDE=[[247,183],[214,192],[192,206]];            // a side gallery, just for looks
+const plen=P=>{let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return L};
+function pathAt(P,u){for(let i=1;i<P.length;i++){const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l=Math.hypot(dx,dy);if(u<=l||i===P.length-1){const k=clamp(u/l,0,1);return[ax+dx*k,ay+dy*k,Math.atan2(dy,dx)]}u-=l}}
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// tunnel centre line: the ant walks on the floor (the path), so the tunnel sits a little above it
+function tunC(P,o){return P.map((p,i)=>{if(!i){const a=Math.atan2(P[1][1]-p[1],P[1][0]-p[0]);return[p[0]+Math.cos(a)*12,p[1]+Math.sin(a)*12]}const a=P[i-1],b=P[Math.min(P.length-1,i+1)];let nx=b[1]-a[1],ny=-(b[0]-a[0]);const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;if(ny>0){nx=-nx;ny=-ny}return[p[0]+nx*o,p[1]+ny*o]})}
+const SOILD=Array.from({length:110},()=>[rnd(0,W),rnd(AY+5,H),Math.random()]);
+const STONES=Array.from({length:9},()=>[rnd(0,W),rnd(AY+16,H-4),rnd(2,4.5)]);
+const SPROUT=[[14,1],[28,.8],[128,1.1],[140,.7],[184,.9],[300,1.2],[310,.8]];
+let antStore=2,sugar=null;
+function antBedded(){const T=O.trip;return O.mode==='sleep'&&!!T&&T.P===TUN_BED&&T.ph==='wait'}
+function antTrip(P,w,cb){O.trip={P,L:plen(P),ph:'walk',u:0,w,cb}}
+function antStoreFood(){ // the crumb (or a grain of the sugar cube) goes on the pile in the store
+ antStore=Math.min(9,antStore+1);const gr=O.carry==='grain';O.carry=null;
+ if(gr&&sugar){if(sugar.n<=0){sugar.ph='done';S.happy=clamp(S.happy+20);S.full=clamp(S.full+12);O.joy=3;say(`${nm()} has stored the whole sugar cube. What a feast!`)}
+  else say(`${nm()} stores a grain of sugar and heads back for more.`)}
+ else{S.full=clamp(S.full+16);S.happy=clamp(S.happy+2);say(`${nm()} stores the crumb in the food chamber.`)}
+}
+function dropSugar(){
+ if(sugar){say('There is already a sugar cube in the farm.');return}
+ sugar={x:rnd(120,200),y:-14,vy:0,ph:'drop',n:3,k:0,nib:0};
+ say(`A big sugar cube drops into the farm. ${nm()} can't believe its luck!`);
+}
+function updSugar(dt,f){const C=sugar;if(!C)return;
+ if(C.ph==='drop'){C.vy=Math.min(C.vy+.3*f,6);C.y+=C.vy*f;if(C.y>=AY){C.y=AY;C.ph='rest';for(let i=0;i<8;i++)sparks.push({x:C.x+rnd(-8,8),y:AY-2,vx:rnd(-1.2,1.2),vy:rnd(-1.4,-.3),l:1,c:[200,160,110]})}}
+ else if(C.ph==='done'){C.k+=dt;if(C.k>1)sugar=null}
+}
+function sugarAI(dt){const C=sugar;O.mode='sugar';
+ const side=O.x<C.x?-1:1,hs=6+C.n*3;O.tx=clamp(C.x+side*(hs+30),20,300);
+ if(Math.abs(O.tx-O.x)<3&&Math.abs(O.vx)<.3){O.dir=-side;C.nib+=dt;
+  if(Math.random()<dt*8)sparks.push({x:C.x+side*hs,y:AY-rnd(2,hs*1.6),vx:side*rnd(.2,.8),vy:rnd(-.8,0),l:.7,c:[255,255,240]});
+  if(C.nib>1.2){C.nib=0;C.n--;O.carry='grain';say(`${nm()} bites off a grain of sugar.`)}}
+}
+function antAI(dt,f){
+ if(O.mode==='howl')sleep(); // lights out: the ant just heads down to the nest
+ if(O.ang==null){O.ang=0;O.ad=1}
+ const sleepy=!lights||S.energy<6;
+ // the leaf drifts down, swaying; it rests on the surface until picked up
+ for(const p of toys)if(p.leaf&&!p.held&&p.y<AY-2){p.y=Math.min(AY-2,p.y+p.vy*f);p.x=clamp(p.x+Math.sin(t*2.2+p.ph)*.7*f,20,300)}
+ updSugar(dt,f);
+ const T=O.trip;
+ if(O.mode==='sleep'){
+  if(O.carry==='leaf'){const lf=toys.find(p=>p.leaf);if(lf)toys.splice(toys.indexOf(lf),1);O.carry=null}
+  if(O.carry)antStoreFood();
+  if(!T)antTrip(TUN_BED,1e9,null);
+  else if(T.P!==TUN_BED){if(T.ph==='walk')O.trip=null;else if(T.ph!=='up')T.ph='up'} // climb out of the store first
+  if(lights&&S.energy>=95){wake();if(O.trip&&O.trip.ph!=='walk')O.trip.ph='up';say(`${nm()} woke up and climbs out of the nest.`)}
+ }
+ else if(sleepy){sleep();say(`${nm()} heads down the tunnel to the nest.`)}
+ else if(T&&T.P===TUN_BED&&T.ph==='wait'&&T.w>1e8)T.ph='up'; // woken by the lights: out of bed
+ else if(O.mode==='startled'||O.mode==='eat'||O.mode==='groom'){if(O.timer<=0){O.mode='idle';O.timer=1}}
+ else if(T){} // busy in a tunnel
+ else if(O.carry==='crumb'||O.carry==='grain'){O.mode='carry';antTrip(TUN_STORE,1,antStoreFood)}
+ else if(sugar&&sugar.ph==='rest'&&O.carry!=='leaf')sugarAI(dt)
+ else{
+  const fd=S.full<=95&&!O.carry?nearest(food.filter(p=>p.y>=AY-4)):null,lf=toys.find(p=>p.leaf);
+  if(fd){O.mode='hunt';const d=sgn(fd.x-O.x);O.tx=clamp(fd.x-d*30,20,300);
+   if(Math.abs(O.x+d*30-fd.x)<6&&Math.abs(O.vx)<.5){O.dir=d;food.splice(food.indexOf(fd),1);O.carry='crumb';O.mode='eat';O.timer=.6;say(`${nm()} grabs the crumb and carries it home.`)}}
+  else if(lf&&O.carry==='leaf'){O.mode='parade';O.paradeT-=dt;
+   if(Math.abs(O.tx-O.x)<4)O.tx=rnd(30,290);
+   if(O.paradeT<=0){O.carry=null;lf.held=false;lf.y=AY-2;pop(lf,[140,230,100]);O.timer=1;say(`${nm()} puts the leaf down. What a parade!`)}}
+  else if(lf&&lf.y>=AY-3){O.mode='play';const d=sgn(lf.x-O.x);O.tx=clamp(lf.x-d*30,20,300);
+   if(Math.abs(O.x+d*30-lf.x)<7&&Math.abs(O.vx)<.5){O.dir=d;lf.held=true;O.carry='leaf';O.paradeT=rnd(6,9);O.tx=rnd(30,290);say(`${nm()} lifts the leaf high over its head. Ants can carry many times their weight.`)}}
+  else{
+   if(O.mode==='idle'&&O.timer<=0){const r=Math.random();
+    if(r<.18){O.mode='groom';O.timer=2.6;say(`${nm()} cleans its antennae with a front leg.`)}
+    else if(r<.3){O.mode='explore';const P=Math.random()<.5?TUN_STORE:TUN_BED;antTrip(P,rnd(1.5,3),null);say(P===TUN_STORE?`${nm()} goes down to check the food store.`:`${nm()} goes down to tidy the nest.`)}}
+   if(!O.trip&&!/groom/.test(O.mode))idleWander(24,296,0,0);
+  }
+ }
+ // walking: on the surface, then down a tunnel and back up again
+ const Tr=O.trip;
+ if(Tr&&Tr.ph==='walk'){O.tx=Tr.P[0][0];if(Math.abs(O.tx-O.x)<2.5&&Math.abs(O.vx)<.6){O.x=O.tx;O.vx=0;Tr.ph='down';O.ang=pathAt(Tr.P,1)[2]}}
+ if(!Tr||Tr.ph==='walk'){
+  const dx=O.tx-O.x,mv=Math.abs(dx)>2&&!/eat|groom|startled/.test(O.mode);
+  const spd={hunt:1.7,play:1.7,carry:1.3,sugar:1.5,parade:1.1,sleep:1.3}[O.mode]||.9;
+  const tv=mv?sgn(dx)*Math.min(Math.max(Math.abs(dx)*.08,.5),spd):0;
+  O.vx+=(tv-O.vx)*Math.min(1,.25*f);O.x+=O.vx*f;
+  if(O.x<20){O.x=20;O.vx=0}if(O.x>300){O.x=300;O.vx=0}
+  if(Math.abs(O.vx)>.12&&O.mode!=='startled')O.dir=sgn(O.vx);
+  O.walk+=Math.abs(O.vx)*.3*f;O.ax=O.x;O.ay=AY;O.ang=O.dir>0?0:Math.PI;O.ad=O.dir;
+ }else{
+  const sp=1.05*f;
+  if(Tr.ph==='down'){Tr.u+=sp;O.walk+=sp*.3;if(Tr.u>=Tr.L){Tr.u=Tr.L;Tr.ph='wait';if(Tr.cb){Tr.cb();Tr.cb=null}}}
+  else if(Tr.ph==='wait'){Tr.w-=dt;if(Tr.w<=0)Tr.ph='up'}
+  else if(Tr.ph==='up'){if(!Tr.turned){Tr.turned=1;O.ang=wrapA(pathAt(Tr.P,Tr.u-1)[2]+Math.PI)}Tr.u-=sp;O.walk+=sp*.3;if(Tr.u<=0){O.trip=null;O.x=Tr.P[0][0];O.vx=0;O.dir=Math.cos(O.ang)>=0?1:-1;if(O.mode==='explore'){O.mode='idle';O.timer=rnd(1,3)}}}
+  if(O.trip){const q=pathAt(Tr.P,clamp(Tr.u,0,Tr.L-.01));O.ax=q[0];O.ay=q[1];
+   if(Tr.ph!=='wait'){const fa=Tr.ph==='up'?q[2]+Math.PI:q[2];O.ang+=wrapA(fa-O.ang)*Math.min(1,dt*7)}
+   O.ad=Math.cos(O.ang)>=0?1:-1;O.dir=O.ad}
+ }
+ O.ug=!!(O.trip&&O.trip.ph!=='walk');
+ O.rear=clamp((O.rear||0)+((O.mode==='startled'&&!O.ug?1:0)-(O.rear||0))*Math.min(1,dt*8),0,1);
+ if(O.mode==='startled'&&!O.ug&&Math.random()<dt*14){const c=Math.cos(O.ang);sparks.push({x:O.ax-c*30,y:O.ay-6,vx:-c*rnd(.6,1.6),vy:rnd(-1.4,-.2),l:.8,c:[250,240,170]})}
+ O.stillT=Math.abs(O.vx)<.1?(O.stillT||0)+dt:0;O.idleT=O.stillT;
+ O.y=O.ay-12;
+}
+// ant farm: a soil cross-section between two panes of glass, with a nest chamber, a food store and
+// tunnels. In the cube the soil is black and the tunnels glow.
+function drawAntFarm(){
+ const holo=opt.view==='holo';
+ if(!opt.dec){g.drawLine(0,AY,W,AY,rgb(120,90,60));return}
+ const tunnels=[[TUN_BED,26],[TUN_STORE,26],[TUN_SIDE,18]],CH=[[284,198,32,15],[42,197,34,15]];
+ if(!holo){
+  for(let i=0;i<8;i++)g.fillRect(0,i*19,W,19,rgbf(mix([150,178,172],[208,214,196],i/7)));
+  g.fillPolygon([[40,0],[62,0],[22,AY],[0,AY]],rgb(196,214,208));g.fillPolygon([[78,0],[86,0],[46,AY],[38,AY]],rgb(190,208,200)); // glints on the glass
+  g.fillRect(0,AY,W,H-AY,rgb(178,134,86));
+  g.fillPolygon([[0,AY+40],...Array.from({length:9},(_,i)=>[i*40,AY+36+5*Math.sin(i*1.3)]),[W,AY+38],[W,AY+60],[0,AY+62]],rgb(164,120,76));
+  g.fillPolygon([[0,H],[0,AY+76],...Array.from({length:9},(_,i)=>[i*40,AY+74+4*Math.sin(i*.9+1)]),[W,AY+76],[W,H]],rgb(150,108,68));
+  for(const[x,y,k]of SOILD)g.drawPixel(x,y,k<.5?rgb(126,90,56):rgb(214,178,128));
+  for(const[x,y,r]of STONES){g.fillEllipse(x,y,r,r*.7,rgb(150,140,128));g.drawPixel(x-r*.3,y-r*.3,rgb(206,198,186))}
+  for(const[P,w]of tunnels)g.fillPolygon(stroke(tunC(P,w/2-2),P.map((_,i)=>i?w:w-6)),rgb(96,66,40));
+  for(const[x,y,rx,ry]of CH)g.fillEllipse(x,y,rx,ry,rgb(96,66,40));
+  for(const[P]of tunnels)pline(P.slice(1),rgb(124,88,54));
+  for(const[x,y,rx]of CH)g.drawLine(x-rx+6,y+12,x+rx-6,y+12,rgb(124,88,54));
+  g.fillRect(0,AY-1,W,2,rgb(150,108,66));
+  for(const[P]of[TUN_BED,TUN_STORE])g.fillEllipse(P[0][0],AY,12,3,rgb(110,76,46));
+ }else{
+  for(const[P,w]of tunnels)g.fillPolygon(stroke(tunC(P,w/2-2),P.map((_,i)=>i?w:w-6)),rgb(52,30,14));
+  for(const[x,y,rx,ry]of CH)g.fillEllipse(x,y,rx,ry,rgb(52,30,14));
+  for(const[P]of tunnels)pline(P.slice(1),rgb(200,128,60));
+  for(const[x,y,rx]of CH)g.drawLine(x-rx+6,y+12,x+rx-6,y+12,rgb(200,128,60));
+  g.drawLine(0,AY,W,AY,rgb(230,160,80));
+  for(const[x,y,r]of STONES)g.drawCircle(x,y,r*.7,rgb(90,70,60));
+ }
+ // the food store: crumbs and seeds piled on the chamber floor
+ for(let i=0;i<antStore;i++){const x=14+(i%5)*6+((i/5|0)*3),y=207-(i/5|0)*4;g.fillRect(x,y,4,3,i%3?rgb(244,236,214):rgb(196,150,84))}
+ // sprouts on the surface
+ for(const[x,s]of SPROUT)for(let j=0;j<3;j++){const a=-Math.PI/2+(j-1)*.35+Math.sin(t*1.1+x+j)*.06,l=(9+j*3)*s;g.drawLine(x,AY,x+Math.cos(a)*l,AY+Math.sin(a)*l,j%2?rgb(90,170,70):rgb(130,200,90))}
+ if(!holo){g.fillRect(0,0,3,H,rgb(70,140,80));g.fillRect(W-3,0,3,H,rgb(70,140,80))} // the green plastic frame
+}
+function drawCrumb(p){g.fillRect(p.x-2,p.y-2,4,3,rgb(246,238,216));g.drawPixel(p.x-1,p.y-2,rgb(255,255,255))}
+function drawLeaf(x,y,a,s){ // a leaf, centre x,y, pointing along angle a
+ const c=Math.cos(a),sn=Math.sin(a),L=(u,v)=>[x+(u*c-v*sn)*s,y+(u*sn+v*c)*s];
+ g.fillPolygon([L(-12,0),L(-7,-5),L(0,-6.5),L(8,-4.5),L(13,0),L(8,4),L(0,5.5),L(-7,4.5)],rgb(86,170,66));
+ const m0=L(-14,0),m1=L(12,0);g.drawLine(m0[0],m0[1],m1[0],m1[1],rgb(168,222,120));
+ for(const u of[-6,0,6]){const a0=L(u,0),a1=L(u+4,-3.5),b1=L(u+4,3.5);g.drawLine(a0[0],a0[1],a1[0],a1[1],rgb(130,200,96));g.drawLine(a0[0],a0[1],b1[0],b1[1],rgb(130,200,96))}
+}
+function drawSugar(){const C=sugar;if(!C)return;const hs=6+Math.max(0,C.n)*3,k=C.ph==='done'?Math.max(0,1-C.k):1;if(k<=0)return;
+ g.fillRect(C.x-hs,C.y-hs*2,hs*2,hs*2,rgbf([246,244,236],k));g.fillRect(C.x-hs,C.y-hs*2,hs*2,2,rgbf([255,255,255],k));g.fillRect(C.x+hs-3,C.y-hs*2,3,hs*2,rgbf([214,212,206],k));
+ for(let i=0;i<5;i++)g.drawPixel(C.x-hs+3+i*hs*.4,C.y-hs*1.2+(i%2)*hs*.5,rgbf([200,198,190],k));
+}
+const AGAS=[[-12,-11],[-16,-14.5],[-23,-14.5],[-28.5,-11],[-29.5,-6.5],[-25.5,-3.5],[-18.5,-3.5],[-13,-6.5]];
+const AMES=[[-8,-10],[-6,-13],[-2,-15],[3,-14.5],[6,-13],[7,-10.5],[4,-8.5],[-3,-8],[-7,-8.5]];
+const AHEAD=[[8,-12],[10,-16],[15,-17.5],[20,-16],[22.5,-12],[21,-8.5],[16,-7.5],[11,-8.5]];
+function drawAnt(){
+ const sl=antBedded(),st=O.mode==='startled'&&!O.ug,gr=O.mode==='groom',K=ASC;
+ const ca=Math.cos(O.ang),sa=Math.sin(O.ang),ad=O.ad,x0=O.ax,y0=O.ay;
+ const q=O.rear*.38,cq=Math.cos(q),sq=Math.sin(q),PV=[-17,-5],sink=sl?3:0;
+ const W2=(x,y)=>[x0+(ca*x-ad*sa*y)*K,y0+(sa*x+ad*ca*y)*K];
+ const B=(x,y)=>{y+=sink;const u=x-PV[0],v=y-PV[1];return W2(PV[0]+u*cq+v*sq,PV[1]-u*sq+v*cq)};
+ const hv=opt.view==='holo',C=hv?rgb(236,98,52):rgb(178,66,36),Cg=hv?rgb(190,66,40):rgb(128,42,26),far=hv?rgb(150,56,32):rgb(104,38,22),oc=rgb(44,14,8),hi=rgb(242,158,112),eye=rgb(30,14,12),LC=hv?rgb(214,84,46):rgb(156,58,32),AC=hv?rgb(220,88,50):rgb(160,60,34);
+ const up=[ad*sa,-ad*ca],fw=[ca,sa]; // unit vectors on screen
+ const mv=O.ug?(O.trip.ph==='wait'?0:1):Math.min(1,Math.abs(O.vx)/.8),ph=O.walk;
+ const HIPS=[3,-1,-5],REST=[15,1,-16];
+ const leg=(i,side)=>{
+  const phz=ph+(i===1?Math.PI:0)+(side<0?Math.PI:0);
+  let fx=REST[i]+(side<0?2:0)+Math.sin(phz)*5*mv,fy=-Math.max(0,Math.cos(phz))*3*mv-(side<0?1:0);
+  if(sl){fx=HIPS[i]+(REST[i]-HIPS[i])*.6;fy=0}
+  const hp=B(HIPS[i],-9);let ft=W2(fx,fy);
+  if(i===0&&(st||(gr&&side>0)))ft=gr?B(19+Math.sin(t*9)*2,-17+Math.cos(t*9)*1.5):B(22,-21+Math.sin(t*12+side)*1.5);
+  const kh=(i===1?7:6)*K,kf=i===0?2:i===2?-3:0,m=[(hp[0]+ft[0])/2+up[0]*kh+fw[0]*kf*K,(hp[1]+ft[1])/2+up[1]*kh+fw[1]*kf*K];
+  const td=i===2?-1:1,toe=[ft[0]+fw[0]*td*3*K,ft[1]+fw[1]*td*3*K];
+  return stroke([hp,m,ft,toe],[2.8*K,2.2*K,1.6*K,1]);
+ };
+ const antenna=side=>{
+  const sw=Math.sin(t*2.3+(side<0?1.7:0))*.35+(O.ug?.5:0)+(sl?1.1:0)+(gr&&side>0?Math.sin(t*9)*.3:0),a1=-1.05+sw*.4,a2=a1+1.7+sw*.5;
+  const b0=[18,-16.5],e1=[b0[0]+Math.cos(a1)*8,b0[1]+Math.sin(a1)*8],tp=[e1[0]+Math.cos(a2)*12,e1[1]+Math.sin(a2)*12];
+  const P0=B(...b0),P1=B(...e1),P2=B(...tp);
+  return{pts:stroke([P0,P1,P2],[1.8*K,1.5*K,1.4*K]),tip:P2};
+ };
+ const fa=antenna(-1);g.fillPolygon(fa.pts,far);g.fillCircle(fa.tip[0],fa.tip[1],1.3*K,far);
+ for(let i=0;i<3;i++)g.fillPolygon(leg(i,-1),far);
+ g.fillCircle(...B(-10,-10),2.4*K,oc);
+ group([{pts:spl(AGAS).map(p=>B(...p)),c:Cg},{pts:spl(AMES).map(p=>B(...p)),c:C},{pts:spl(AHEAD).map(p=>B(...p)),c:C}],oc);
+ g.fillCircle(...B(-10,-10),1.9*K,C);g.fillTriangle(...B(-11.2,-10),...B(-8.8,-10),...B(-10.3,-14),C); // petiole node and its scale
+ g.fillCircle(...B(7.6,-11),2*K,C);
+ for(const u of[-17,-22.5]){const a=B(u,-14.4),b=B(u-1.5,-3.8);g.drawLine(a[0],a[1],b[0],b[1],rgb(158,58,36))} // bands on the gaster
+ {const h=B(-21,-12.3);g.fillEllipse(h[0],h[1],3*K,1.2*K,rgb(178,84,58));const h2=B(0,-13.6);g.drawLine(h2[0]-3,h2[1],h2[0]+3,h2[1],hi)}
+ // mandibles: they open wide when the ant is cross
+ const mo=st?.5:O.carry?.12:.05*Math.max(0,Math.sin(t*3)),man=(dy,s)=>{const r=(x,y)=>{const u=x-21,v=y-10.5;return B(21+u*Math.cos(s*mo)-v*Math.sin(s*mo)*1,-10.5+u*Math.sin(s*mo)+v*Math.cos(s*mo))};return[r(20.5,-11.4+dy),r(21.5,-8.6+dy),r(27.5,-7.2+dy)]};
+ for(const[dy,s,c]of[[-.6,-1,far],[0,1,rgb(150,52,30)]]){const m=man(dy,s);g.fillTriangle(...m[0],...m[1],...m[2],c)}
+ const e=B(16.5,-14.2);
+ if(sl)g.drawLine(e[0]-2,e[1],e[0]+2,e[1]+.5,oc);
+ else{g.fillEllipse(e[0],e[1],2.6*K,2.1*K,eye);g.drawPixel(e[0]-1,e[1]-1,rgb(150,130,120))}
+ for(let i=0;i<3;i++){const L=leg(i,1);for(const[ox,oy]of OFF)g.fillPolygon(L.map(([x,y])=>[x+ox,y+oy]),oc);g.fillPolygon(L,LC)}
+ const na=antenna(1);g.fillPolygon(na.pts,AC);g.fillCircle(na.tip[0],na.tip[1],1.4*K,AC);
+ const mth=B(27,-7.5);O.cx=B(0,-11)[0];O.cy=B(0,-11)[1];
+ if(O.carry==='crumb')g.fillRect(mth[0]-2,mth[1]-2,5,4,rgb(246,238,216));
+ else if(O.carry==='grain')g.fillRect(mth[0]-2.5,mth[1]-2.5,5,5,rgb(255,255,250));
+ else if(O.carry==='leaf'){const lp=B(17,-38),st2=B(24,-9);g.drawLine(st2[0],st2[1],lp[0],lp[1]+5,rgb(96,150,60));drawLeaf(lp[0],lp[1],O.ang-.2*ad+Math.sin(t*3)*.08,1.7)}
+}
+
+// ---------- black dragon (Feed + Play: paper lanterns) ----------
+// An original night dragon: a sleek black body, a cat-like face with big gold eyes, swept ear fins,
+// bat wings and a leaf-shaped tail fin. It pads about like a big cat, sits, takes flights round the
+// cove, shoots blue plasma bolts at balloons, and sleeps curled up in its cave under one wing.
+const DKS=1.1,CAVE_X=268,DK_REACH=56;
+let bolts=[],lanterns=null;
+function drakeBedded(){return O.mode==='sleep'&&!O.flying&&Math.abs(O.x-CAVE_X)<5&&Math.abs(O.vx)<.2}
+function fire(tg,small){bolts.push({x:O.mx??O.x,y:O.my??O.y,tg,v:small?4.5:6.5,small:!!small,tr:[]});O.glow=0;O.gape=1}
+function updBolts(dt,f){
+ for(let i=bolts.length;i--;){const b=bolts[i],T=b.tg,dx=T.x-b.x,dy=T.y-b.y,d=Math.hypot(dx,dy)||1;
+  b.tr.unshift([b.x,b.y]);if(b.tr.length>5)b.tr.pop();const s=Math.min(d,b.v*f);b.x+=dx/d*s;b.y+=dy/d*s;
+  if(d<6){bolts.splice(i,1);
+   for(let k=0;k<(b.small?8:16);k++)sparks.push({x:T.x,y:T.y,vx:rnd(-1.8,1.8),vy:rnd(-1.8,1.4),l:1,c:b.small?[255,200,120]:[130,200,255]});
+   if(T.balloon&&toys.includes(T)){pop(T,[130,200,255]);say(`Pop! ${nm()} hit the balloon with a plasma bolt.`)}
+   else if(T.lantern)T.lit=1}}
+}
+function dropLanterns(){
+ if(lanterns){say('The lanterns are already out.');return}
+ const xs=[80,160,240].sort(()=>Math.random()-.5);
+ lanterns={ph:'in',i:0,L:xs.map((x,j)=>({lantern:1,x:x+rnd(-14,14),y:-24-j*26,hy:rnd(44,84),lit:0,k:0,ch:0,ph:rnd(0,TAU)}))};
+ say(`Three paper lanterns drift into the cove. ${nm()} wants to light them.`);
+}
+function updLanterns(dt,f){const LS=lanterns;if(!LS)return;
+ for(const L of LS.L){if(L.lit){L.k=Math.min(1,L.k+dt*2);L.y-=.3*f}else L.y+=(L.hy+Math.sin(t*1.2+L.ph)*4-L.y)*Math.min(1,.03*f);L.x+=Math.sin(t*.8+L.ph)*.15*f}
+ if(LS.ph==='in'&&LS.L.every(L=>Math.abs(L.y-L.hy)<10))LS.ph='wait';
+ if(LS.ph==='done'&&LS.L.every(L=>L.y<-30))lanterns=null;
+}
+function lanternAI(dt){const LS=lanterns,L=LS.L[LS.i];O.mode='lantern';
+ if(!L){O.ta=0;O.tx=O.x;if(!O.flying){LS.ph='done';S.happy=clamp(S.happy+20);O.joy=3;O.mode='idle';O.timer=2;say(`All three lanterns glow as they float up into the night. ${nm()} is delighted.`)}return}
+ if(L.lit){LS.i++;if(LS.i<3)say(`${nm()} lit a lantern. On to the next one.`);return}
+ if(!O.flying){O.flying=true;O.va=2.4;say(`${nm()} takes off to light the lanterns.`)}
+ const side=O.x<L.x?1:-1;O.tx=clamp(L.x-side*58,40,280);O.ta=clamp(GY-50-L.y,20,170);
+ if(Math.abs(O.tx-O.x)<12&&Math.abs(O.ta-O.jy)<12&&!bolts.length){O.dir=side;L.ch+=dt;O.glow=Math.min(1,L.ch*1.6);if(L.ch>.7)fire(L,true)}
+}
+function drakeAI(dt,f){
+ if(O.mode==='howl')sleep();
+ O.fk=O.fk||0;O.sitK=O.sitK||0;O.flap=O.flap||0;O.va=O.va||0;O.ta=O.ta||0;
+ O.glow=Math.max(0,(O.glow||0)-dt*.8);O.gape=Math.max(0,(O.gape||0)-dt*2.5);
+ updBolts(dt,f);updLanterns(dt,f);
+ // the balloon drifts up, swaying, and floats away if it is not hit
+ for(let i=toys.length;i--;){const p=toys[i];if(!p.balloon)continue;p.y+=p.vy*f;p.x=clamp(p.x+Math.sin(t*1.3+p.ph)*.35*f,20,300);if(p.y<-24){toys.splice(i,1);say('The balloon floated away.')}}
+ const bl=toys.find(p=>p.balloon);
+ if(O.mode==='sleep'){O.ta=0;O.tx=CAVE_X;if(!O.flying&&Math.abs(O.x-CAVE_X)<5&&Math.abs(O.vx)<.1)O.dir=-1;if(lights&&S.energy>=95){wake();say(`${nm()} stretches its wings and pads out of the cave.`)}}
+ else if(!lights||S.energy<6){sleep();say(`${nm()} heads back to its cave for the night.`)}
+ else if(O.mode==='startled'||O.mode==='eat'){O.ta=0;O.tx=O.mode==='eat'?O.x:O.tx;if(O.timer<=0){O.mode='idle';O.timer=1}}
+ else if(lanterns&&lanterns.ph==='wait')lanternAI(dt)
+ else{
+  const fd=S.full<=95?nearest(food):null;
+  if(fd){O.mode='hunt';O.ta=0;const d=sgn(fd.x-O.x);O.tx=clamp(fd.x-d*DK_REACH,50,CAVE_X);if(Math.abs(O.tx-O.x)<5&&!O.flying)O.dir=d;
+   if(!O.flying&&fd.y>=GY-6&&Math.abs(O.x+d*DK_REACH-fd.x)<14&&Math.abs(O.vx)<.6){O.dir=d;eat(fd);crunch(.8,.2)}}
+  else if(bl){O.mode='aim';O.ta=0;O.tx=O.x;if(!O.flying)O.dir=sgn(bl.x-O.x);
+   if(!O.flying&&!bolts.length&&bl.y<GY-50){O.glow=Math.min(1,O.glow+dt*1.8);if(O.glow>=1)fire(bl)}}
+  else if(O.mode==='fly'){const w=O.wp[0];
+   if(w){O.tx=w[0];O.ta=w[1];if(Math.abs(O.x-w[0])<14&&Math.abs(O.jy-w[1])<12)O.wp.shift()}
+   else{O.ta=0;O.tx=O.x;if(!O.flying){O.mode='idle';O.timer=rnd(2,4)}}}
+  else{O.ta=0;
+   if(O.mode==='idle'&&O.timer<=0&&Math.random()<.2&&S.energy>25){O.mode='fly';O.flying=true;O.va=2.4;O.wp=[0,1,2].map(()=>[rnd(50,270),rnd(60,125)]);say(`${nm()} spreads its wings and takes a flight round the cove.`)}
+   else idleWander(60,250,0,0)}
+ }
+ if(O.flying){
+  const dx=O.tx-O.x,da=O.ta-O.jy;
+  O.vx+=(clamp(dx*.035,-3.2,3.2)-O.vx)*Math.min(1,.05*f);
+  O.va+=(clamp(da*.05,-2.2,2.2)-O.va)*Math.min(1,.07*f);
+  O.x=clamp(O.x+O.vx*f,40,280);O.jy+=O.va*f;
+  if(O.jy<=0&&O.ta<=0){O.jy=0;O.va=0;O.flying=false;O.vx*=.3}
+  if(Math.abs(O.vx)>.35&&O.mode!=='lantern')O.dir=sgn(O.vx);
+  O.fk+=(1-O.fk)*Math.min(1,dt*6);O.flap+=dt*(O.va>.4?13:8);
+ }else{
+  const dx=O.tx-O.x,mv=Math.abs(dx)>3&&!/eat|aim/.test(O.mode);
+  const spd={hunt:2.4,startled:3}[O.mode]||1.3;
+  const tv=mv?sgn(dx)*Math.min(Math.max(Math.abs(dx)*.08,.6),spd):0;
+  O.vx+=(tv-O.vx)*Math.min(1,.2*f);O.x+=O.vx*f;
+  if(O.x<50){O.x=50;O.vx=0}if(O.x>CAVE_X){O.x=CAVE_X;O.vx=0}
+  if(Math.abs(O.vx)>.15&&O.mode!=='startled')O.dir=sgn(O.vx);
+  O.walk+=Math.abs(O.vx)*.17*f;
+  O.fk+=((O.mode==='startled'?.6:0)-O.fk)*Math.min(1,dt*5);if(O.mode==='startled'){O.flap=Math.PI/2;O.glow=1;O.gape=1}
+ }
+ O.stillT=Math.abs(O.vx)<.1&&!O.flying?(O.stillT||0)+dt:0;O.idleT=O.stillT;
+ O.sitK+=((O.stillT>1.5&&/idle|aim/.test(O.mode)?1:0)-O.sitK)*Math.min(1,dt*3);
+ O.y=GY-34-O.jy;
+}
+// a sea cove at dusk (lights on) or at night: sky, sea stacks, a cliff with the dragon's cave and a
+// rocky shore. In the cube it becomes glowing edges on pure black.
+let ck=0,cLast=0;
+const STACKS=[[[14,190],[18,164],[26,150],[36,146],[44,156],[48,176],[52,190]],[[70,190],[74,176],[80,171],[87,177],[90,190]]];
+const CLIFF=[[226,GY+2],[232,176],[240,136],[250,104],[264,80],[282,68],[304,64],[324,68],[324,GY+2]];
+const CAVE=[[244,GY+1],[248,190],[258,170],[276,160],[296,164],[310,182],[314,GY+1]];
+const SEAGL=Array.from({length:22},()=>[rnd(0,W),rnd(154,GY-6),rnd(6,18),rnd(0,TAU)]);
+const SHORE=Array.from({length:12},(_,i)=>[i*28+rnd(-6,6),GY+rnd(6,20),rnd(5,10)]);
+function drawCove(){
+ const dt=Math.min(.1,Math.max(0,t-cLast));cLast=t;ck+=((lights?0:1)-ck)*Math.min(1,dt*1.5);
+ if(!opt.dec){g.drawLine(0,GY,W,GY,rgb(70,74,96));return}
+ const holo=opt.view==='holo',N=(a,b)=>rgbf(mix(a,b,ck));
+ if(!holo){
+  for(let i=0;i<15;i++){const k=i/14;g.fillRect(0,i*10,W,10,N(mix([58,64,128],[236,150,118],k**1.5),mix([6,8,24],[26,30,62],k)))}
+  if(ck<.95)g.fillCircleA(150,150,30,rgb(255,190,120),.3*(1-ck));
+ }
+ if(ck>.05)for(const[x,y,b,p]of STARS)if(y<140)g.drawPixel(x,y,rgbf([230,236,255],ck*b*(.6+.4*Math.sin(t*2+p))));
+ if(ck>.05){g.fillCircleA(62,38,14,rgb(200,210,255),.15*ck);g.fillCircleA(62,38,9,rgb(244,240,224),.95*ck);g.fillCircleA(59,35,2,rgb(206,204,190),.8*ck)}
+ const sea0=N([70,74,130],[12,16,40]),sea1=N([36,42,84],[8,10,28]),gl=N([250,190,150],[150,170,230]);
+ if(!holo){g.fillRect(0,150,W,GY-150,sea0);g.fillRect(0,176,W,GY-176,sea1);g.drawLine(0,150,W,150,N([250,200,160],[60,70,120]))}
+ else g.drawLine(0,150,W,150,N([120,100,160],[60,70,130]));
+ for(const[x,y,l,p]of SEAGL){const xx=(x+t*6)%(W+20)-10,k=.5+.5*Math.sin(t*1.5+p);if(k>.3)g.drawLine(xx,y,xx+l*k,y,holo?N([90,110,170],[60,80,140]):gl)}
+ const st=N([44,40,62],[14,14,28]),cl=N([74,64,78],[24,22,36]),clL=N([140,116,120],[70,76,116]);
+ if(!holo){
+  for(const s of STACKS)g.fillPolygon(s,st);
+  g.fillPolygon(CLIFF,cl);g.drawLine(240,140,300,128,N([60,52,66],[18,16,28]));g.drawLine(236,160,320,150,N([60,52,66],[18,16,28]));pline(CLIFF.slice(1,-1),clL);
+  g.fillPolygon(CAVE,N([20,18,28],[8,8,14]));
+  for(const[x,h]of[[272,22],[290,28],[310,20]]){g.fillTriangle(x-7,72,x+7,72,x,72-h,N([30,40,40],[10,14,18]));g.fillRect(x-1,70,2,4,N([30,26,26],[10,10,12]))}
+  g.fillRect(0,GY-2,W,H-GY+2,N([66,60,66],[22,20,30]));
+  for(const[x,y,r]of SHORE){g.fillEllipse(x,y,r,r*.55,N([90,84,90],[30,28,40]));g.drawLine(x-r*.6,y-r*.4,x+r*.2,y-r*.5,N([130,124,128],[50,50,68]))}
+ }else{
+  for(const s of STACKS)pline(s.slice(1,-1),N([90,80,130],[60,60,120]));
+  pline(CLIFF.slice(1,-1),clL);pline(CAVE,N([110,140,220],[80,110,200]));
+  g.drawLine(0,GY+1,W,GY+1,N([120,110,150],[70,80,130]));
+  for(const[x,y,r]of SHORE)g.drawLine(x-r*.6,y-r*.4,x+r*.4,y-r*.5,N([80,76,100],[46,50,80]));
+ }
+ for(const[x,s]of[[8,1],[120,.8],[190,1.1]])for(let j=0;j<5;j++){const a=-Math.PI/2+(j-2)*.3+Math.sin(t*1.3+x+j)*.08,l=(10+(j%3)*3)*s;g.drawLine(x,GY+3,x+Math.cos(a)*l,GY+3+Math.sin(a)*l,N([90,130,80],[40,60,60]))}
+}
+function drawFish(p){const d=Math.cos(p.ph)>0?1:-1,x=p.x,y=p.y;
+ g.fillTriangle(x-d*5,y,x-d*9,y-3.5,x-d*9,y+3.5,rgb(120,160,190));g.fillEllipse(x,y,6,3,rgb(170,200,220));g.drawLine(x-d*3,y+1,x+d*4,y+1,rgb(230,240,250));g.drawPixel(x+d*3.5,y-1,rgb(20,20,30))}
+function drawBalloon(b){const sw=Math.sin(t*2+b.ph)*2;
+ for(let i=0;i<5;i++)g.drawLine(b.x+Math.sin(i+t*3)*1.5*(i>0),b.y+b.r+i*3,b.x+Math.sin(i+1+t*3)*1.5,b.y+b.r+i*3+3,rgb(220,220,220));
+ g.fillEllipse(b.x,b.y,b.r,b.r*1.2,rgb(...b.c));g.fillTriangle(b.x-2,b.y+b.r*1.2+2,b.x+2,b.y+b.r*1.2+2,b.x,b.y+b.r*1.2-1,rgb(...b.c));
+ g.fillEllipse(b.x-b.r*.35+sw*0,b.y-b.r*.45,1.6,2.6,rgb(255,236,236))}
+function drawLanterns(){if(!lanterns)return;
+ for(const L of lanterns.L){const x=L.x,y=L.y,k=L.k;
+  if(k>0){g.fillCircleA(x,y,22,rgb(255,170,80),.18*k);g.fillCircleA(x,y,12,rgb(255,200,120),.3*k)}
+  const c=rgbf(mix([200,180,150],[255,190,100],k)),cd=rgbf(mix([150,120,96],[230,130,60],k));
+  g.fillRect(x-6,y-9,12,2,rgb(120,70,40));g.fillEllipse(x,y,8,9,c);g.drawLine(x-3,y-8,x-3,y+8,cd);g.drawLine(x+3,y-8,x+3,y+8,cd);g.fillRect(x-5,y+8,10,2,rgb(120,70,40));
+  if(k>0)g.fillCircle(x,y+3,2,rgb(255,250,210))}
+}
+function drawBolts(){for(const b of bolts){const r=b.small?2.5:3.5;
+ b.tr.forEach((p,i)=>g.fillCircleA(p[0],p[1],r*(1-i*.15),rgb(90,160,255),.5-i*.09));
+ g.fillCircleA(b.x,b.y,r*2.4,rgb(80,150,255),.35);g.fillCircle(b.x,b.y,r,rgb(220,240,255))}}
+const DK_TORSO=[[-24,-31],[-10,-35],[6,-36],[17,-34],[23,-28],[21,-20],[11,-17],[-3,-18],[-17,-18],[-27,-21],[-31,-26]];
+const DK_HEAD=[[-6,-4],[-3,-10],[4,-12.5],[11,-11],[16,-7],[20,-3],[21.5,1],[19,3.5],[11,4],[3,4.5],[-4,3.5]];
+const DK_JAW=[[-2,3],[3,4.5],[11,4],[19,3.5],[17,6],[10,7.5],[2,7],[-3,5.5]];
+const DK_FIN=[[[-3,-8],[-12,-13],[-22,-15],[-12,-8.5],[-4,-3]],[[-4,-1],[-12,-1.5],[-19,1],[-11,2.5],[-4,3]]];
+// wing outline: shoulder, wrist, then finger tips with scalloped membrane between, back to the body
+const WSPREAD=[[0,0],[-4,-38],[-42,-66],[-42,-42],[-68,-44],[-52,-23],[-64,-12],[-40,-7],[-22,0]];
+const WFOLD=[[0,0],[-6,-7],[-32,-4],[-26,-2],[-38,0],[-30,1],[-40,3],[-24,1],[-12,1]];
+function drawDrake(){
+ const d=O.dir,holo=opt.view==='holo',sl=drakeBedded(),st=O.mode==='startled',fl=O.flying,K=DKS;
+ const sit=fl||sl?0:O.sitK,fk=O.fk,lie=sl?1:0;
+ const pal=holo?{B:[56,64,94],far:[36,42,66],bel:[72,80,110],mem:[44,52,84],memF:[30,36,60],bone:[110,140,200],sh:[150,180,240],oc:[90,150,240]}
+  :{B:[42,44,58],far:[26,28,38],bel:[58,60,76],mem:[54,56,78],memF:[34,36,50],bone:[78,82,106],sh:[104,112,146],oc:[6,6,12]};
+ const C=rgbf(pal.B),far=rgbf(pal.far),oc=rgbf(pal.oc),bel=rgbf(pal.bel);
+ const q=fl?clamp(O.va*.12,-.35,.35):sit*.22,cq=Math.cos(q),sq=Math.sin(q),PV=fl?[0,-26]:[-22,-14],oy=GY-O.jy,br=Math.sin(t*2)*.4;
+ const W2=(x,y)=>[O.x+d*x*K,oy+y*K];
+ const P=(x,y)=>{y+=lie*12+br*(x>-24&&x<24);const u=x-PV[0],v=y-PV[1];return W2(PV[0]+u*cq+v*sq,PV[1]-u*sq+v*cq)};
+ if(!holo&&opt.dec)g.fillEllipse(O.x,GY+2,(34-Math.min(O.jy,120)*.15)*K,3,rgbf(mix([40,36,44],[12,12,18],ck)));
+ // wings: spread when flying (flapping), half raised when cross, folded along the back otherwise
+ const v=st?1:.2+.8*Math.sin(O.flap);
+ const wing=(far)=>{const s0=far?[13,-37]:[10,-34],sc=far?.85:1;
+  return WSPREAD.map((p,i)=>{const F=WFOLD[i],x=F[0]+(p[0]*sc-F[0])*fk,y=F[1]+(p[1]*sc*v-F[1])*fk;return P(s0[0]+x,s0[1]+y)})};
+ const wbones=(w,c)=>{for(const j of[2,4,6])g.drawLine(w[1][0],w[1][1],w[j][0],w[j][1],c);g.drawLine(w[0][0],w[0][1],w[1][0],w[1][1],c)};
+ const fw=wing(1);g.fillPolygon(fw,rgbf(pal.memF));if(fk>.2)wbones(fw,far);
+ // legs
+ const mv=fl?0:Math.min(1,Math.abs(O.vx)/1.1),ph=O.walk,lift=p=>Math.max(0,-Math.cos(p))*4*mv;
+ const fLeg=(phz,isFar)=>{const o=isFar?-3:0,S0=P(16+o,-24);let F;
+  if(fl)F=P(8+o,-12);else if(lie)F=W2(34+o,-1);else if(sit>.3)F=W2(20+o,0);else F=W2(18+o+Math.sin(phz)*7*mv,-lift(phz));
+  const E=[(S0[0]+F[0])/2-d*2*K,(S0[1]+F[1])/2],paw=[F[0]+d*4.5*K,F[1]];
+  return stroke([S0,E,F,paw],[9*K,6.5*K,4.6*K,4.6*K])};
+ const hLeg=(phz,isFar)=>{const o=isFar?-3:0,H0=P(-20+o,-25);let Kn,Hk,F;
+  if(fl){Kn=P(-14+o,-15);Hk=P(-26+o,-11);F=P(-33+o,-11)}
+  else if(lie){Kn=W2(-6+o,-6);Hk=W2(-20+o,-3);F=W2(-6+o,-1)}
+  else{const s=sit>.3,fx=-19+o+(s?8:Math.sin(phz)*7*mv),fy=s?0:-lift(phz);F=W2(fx,fy);Kn=s?W2(-6+o,-9):P(-13+o+Math.sin(phz)*3*mv,-13);Hk=s?W2(-22+o,-3):W2(fx-5,fy-7)}
+  return stroke([H0,Kn,Hk,F,[F[0]+d*4.5*K,F[1]]],[13*K,8*K,5.5*K,4.6*K,4.6*K])};
+ const LF=fLeg(ph+Math.PI,1),LH=hLeg(ph,1),NF=fLeg(ph,0),NH=hLeg(ph+Math.PI,0);
+ group([{pts:LF,c:far},{pts:LH,c:far}],oc);
+ // tail
+ const tw=Math.sin(t*1.4)*(sl?.3:1);
+ const TW=[[-28,-27],[-40,-22],[-52,-16+tw],[-64,-13+tw*2],[-76,-14+tw*3],[-86,-18+tw*4]];
+ const TFL=[[-28,-27],[-42,-27],[-56,-26+tw*2],[-70,-25+tw*4],[-82,-24+tw*6],[-93,-23+tw*7]];
+ const TSIT=[[-28,-22],[-38,-8],[-50,-2],[-63,-1],[-75,-2+tw],[-86,-5+tw*2]];
+ const TLIE=[[-28,-14],[-40,-6],[-42,-1],[-30,1],[-12,2],[6,1+tw]];
+ let TP;if(fl)TP=TFL.map(p=>P(...p));else if(lie)TP=TLIE.map(p=>W2(...p));else TP=TW.map((p,i)=>{const a=P(...p),b=W2(...TSIT[i]);return[a[0]+(b[0]-a[0])*sit,a[1]+(b[1]-a[1])*sit]});
+ const tws=[12,9,7,5,3.6,2.2].map(w=>w*K),n=TP.length,T1=TP[n-1],T0=TP[n-2],tl=Math.hypot(T1[0]-T0[0],T1[1]-T0[1])||1,ux=(T1[0]-T0[0])/tl,uy=(T1[1]-T0[1])/tl;
+ const fin=[[T1[0]-uy*6*K-ux*3*K,T1[1]+ux*6*K-uy*3*K],[T1[0]+ux*9*K,T1[1]+uy*9*K],[T1[0]+uy*6*K-ux*3*K,T1[1]-ux*6*K-uy*3*K],[T1[0]-ux*5*K,T1[1]-uy*5*K]];
+ // head
+ let ha=0;const aimT=O.mode==='aim'?toys.find(p=>p.balloon):O.mode==='lantern'&&lanterns?lanterns.L[lanterns.i]:null;
+ const A0=sl?W2(36,-9):P(31,-45);
+ if(sl)ha=.3;else if(O.mode==='eat')ha=1*Math.max(0,Math.sin(Math.PI*clamp(1-O.timer,0,1)));else if(aimT)ha=clamp(Math.atan2(aimT.y-A0[1],(aimT.x-A0[0])*d),-.8,.6)+q;else if(O.mode==='hunt')ha=.25;else if(st)ha=-.1;
+ if(!sl)ha+=Math.sin(t*.8)*.04;
+ const a=ha-q,hcs=Math.cos(a),hsn=Math.sin(a);
+ const HK=K*1.25,Hd=(x,y)=>[A0[0]+d*(x*hcs-y*hsn)*HK,A0[1]+(x*hsn+y*hcs)*HK];
+ const ga=(O.gape||0)*.45,Jw=(x,y)=>{const u=x+2,w=y-3;return Hd(-2+u*Math.cos(ga)-w*Math.sin(ga),3+u*Math.sin(ga)+w*Math.cos(ga))};
+ const tw2=st?-.35:Math.max(0,Math.sin(t*.7))**12*.25,finP=(F,j)=>F.map(([x,y])=>{const u=x+3,w=y+(j?-1:5),c=Math.cos(tw2*(j?.6:1)),s=Math.sin(tw2*(j?.6:1));return Hd(-3+u*c-w*s,(j?1:-5)+u*s+w*c)});
+ const neck=[P(13,-34),Hd(-5,-8),Hd(-3,4),P(23,-22)];
+ group([{pts:stroke(TP,tws),c:C},{pts:fin,c:C},{pts:spl(DK_TORSO).map(p=>P(...p)),c:C},{pts:neck,c:C},{pts:finP(DK_FIN[1],1),c:far},{pts:DK_JAW.map(p=>Jw(...p)),c:C},{pts:spl(DK_HEAD).map(p=>Hd(...p)),c:C},{pts:finP(DK_FIN[0],0),c:C}],oc);
+ g.fillPolygon([[-18,-20],[-4,-19.5],[12,-18.5],[19,-21],[10,-22],[-6,-22]].map(p=>P(...p)),bel);
+ if(O.gape>.15)g.fillPolygon([Hd(-1,3),Hd(20,3),Jw(19,3.5),Jw(-1,3)],holo?rgb(90,160,255):rgb(160,60,80));
+ // back sheen, and spines down the neck and tail that glow blue as the plasma charges
+ pline([[-24,-31.5],[-10,-35.5],[6,-36.5],[16,-34.5]].map(p=>P(...p)),rgbf(pal.sh));
+ const sc=rgbf(mix(pal.far,[110,190,255],O.glow)),tri=(A,B2,T2,c)=>g.fillTriangle(A[0],A[1],B2[0],B2[1],T2[0],T2[1],c);
+ for(let i=1;i<5;i++){const p=TP[i],p0=TP[i-1],s=(5-i)*.8+1.2;const ex=p[0]-p0[0],ey=p[1]-p0[1],l=Math.hypot(ex,ey)||1,nx=ey/l,ny=-ex/l,up=ny<0?1:-1;tri([p[0]-ex/l*s*K,p[1]-ey/l*s*K],[p[0]+ex/l*s*K,p[1]+ey/l*s*K],[p[0]+nx*up*(s+4)*K-ex/l*s*K,p[1]+ny*up*(s+4)*K-ey/l*s*K],sc)}
+ for(const u of[.25,.55]){const p=[13+(-5-13)*u,-34+( -8+34)*u],a1=u<.4?P(...p):Hd(-5+(.55-u)*20,-8);tri([a1[0]-2.5*K,a1[1]+1],[a1[0]+2.5*K,a1[1]+1],[a1[0]-d*3*K,a1[1]-4*K],sc)}
+ group([{pts:NH,c:C},{pts:NF,c:C}],oc);
+ // face: big gold eye with a slit pupil (round when relaxed), brow ridge, nostril, smiling mouth line
+ const E=Hd(7,-3.5),closed=sl||O.bl>0;
+ if(closed){g.drawLine(E[0]-4*K,E[1],E[0]+4*K,E[1]+K,oc)}
+ else{g.fillEllipse(E[0],E[1],4.2*K,4.6*K,oc);g.fillEllipse(E[0],E[1],3.6*K,4*K,rgb(236,186,64));g.fillEllipse(E[0]+d*.6*K,E[1]+.4*K,2.2*K,2.6*K,rgb(250,216,96));
+  const pw=st||O.mode==='aim'?.6:O.joy>0||!lights?2.4:1.3;g.fillEllipse(E[0]+d*(.4+O.lx*.8)*K,E[1]+O.ly*.6*K,pw*K,3.4*K,rgb(8,6,6));g.fillCircle(E[0]-d*1.3*K,E[1]-1.8*K,1,rgb(255,255,240))}
+ const b1=Hd(2,-8.5),b2=Hd(12,-7.8);g.drawLine(b1[0],b1[1],b2[0],b2[1],rgbf(pal.sh));
+ const ns=Hd(18.5,-1.8);g.drawPixel(ns[0],ns[1],oc);g.drawPixel(ns[0]-d,ns[1],oc);
+ if(O.gape<=.15){const m1=Hd(20.5,2.6),m2=Hd(10,3.8),m3=Hd(5,2.4);g.drawLine(m1[0],m1[1],m2[0],m2[1],oc);g.drawLine(m2[0],m2[1],m3[0],m3[1],oc)}
+ const nw=wing(0);g.fillPolygon(nw,rgbf(pal.mem));wbones(nw,rgbf(pal.bone));for(const[ox,oy]of OFF)pline(nw.slice(0,3).map(([x,y])=>[x+ox*.5,y+oy*.5]),rgbf(pal.bone));
+ g.fillTriangle(nw[1][0],nw[1][1],nw[1][0]+d*2*K,nw[1][1]-3*K,nw[1][0]+d*3*K,nw[1][1],rgbf(pal.bone));
+ // plasma glow in the mouth while charging
+ const M=Hd(21,3);O.mx=M[0];O.my=M[1];O.cx=P(0,-28)[0];O.cy=P(0,-28)[1];
+ if(O.glow>.05){g.fillCircleA(M[0],M[1],4+7*O.glow,rgb(80,150,255),.35*O.glow);g.fillCircleA(M[0],M[1],2+2*O.glow,rgb(220,240,255),.85*O.glow)}
+}
+
 function drawHud(){
  const d=g.dim;g.dim=Math.max(d,.6);
  const it=[[S.full,rgb(255,150,60)],[S.happy,rgb(255,90,160)],[S.energy,rgb(120,200,255)]];
@@ -1396,22 +1822,22 @@ function drawHud(){
  g.dim=d;
 }
 function draw(){
- g.n=0;g.dim=lights?1:(wolf()&&painted()?.9:.38);
+ g.n=0;g.dim=lights?1:((isDrake()?opt.dec:!isAnt()&&wolf()&&painted())?.9:.38);
  g.fillScreen(0);
- if(!(wolf()&&painted()))for(const p of motes)g.drawPixel(p.x,wolf()?p.y*.8:p.y,wolf()?rgbf([200,210,255],p.b*.8):rgbf([70,110,170],p.b));
- if(isDragon())drawDesert();
+ if(!(wolf()&&painted())&&!isAnt()&&!isDrake())for(const p of motes)g.drawPixel(p.x,wolf()?p.y*.8:p.y,wolf()?rgbf([200,210,255],p.b*.8):rgbf([70,110,170],p.b));
+ if(isAnt())drawAntFarm();else if(isDrake())drawCove();else if(isDragon())drawDesert();
  else if(opt.dec)(wolf()?drawForest:drawReef)();
  else if(wolf())g.drawLine(0,GY,W,GY,rgb(40,52,46));
  for(const p of food){const k=p.rest>3&&!wolf()?Math.max(.2,1-(p.rest-3)/3):1;
-  if(isDragon())drawCricket(p);
+  if(isAnt())drawCrumb(p);else if(isDrake())drawFish(p);else if(isDragon())drawCricket(p);
   else if(wolf()){g.fillEllipse(p.x,p.y-1,5,3,rgbf([190,60,60],k));g.fillCircle(p.x+6,p.y-2,1.5,rgb(235,230,220));g.fillCircle(p.x+6,p.y+1,1.5,rgb(235,230,220))}
   else{g.fillCircle(p.x,p.y,2,rgbf([255,150,70],k));g.drawPixel(p.x-1,p.y-1,rgbf([255,220,170],k))}}
  for(const b of toys){
-  if(b.fly)drawFly(b);
+  if(b.leaf){if(!b.held)drawLeaf(b.x,b.y,Math.sin(t*2+b.ph)*.3,1.1)}else if(b.balloon)drawBalloon(b);else if(b.fly)drawFly(b);
    else if(b.ball){if(b.held==null)drawBall(b)}
   else{g.fillCircle(b.x,b.y,b.r,rgb(10,50,70));g.drawCircle(b.x,b.y,b.r,rgb(120,235,255));g.drawPixel(b.x-b.r*.4,b.y-b.r*.4,rgb(230,255,255))}}
  if(!wolf())for(const c of crabs)drawCrab(c);
- if(isDragon()){drawPoolBack();drawDragon();drawPoolFront()}else if(wolf()){drawWolf();drawRope();for(const b of toys)if(b.ball&&b.held!=null)drawBall(b);if(painted())drawForeGrass()}else{const jb=jar&&jar.ph!=='inside'&&jar.ph!=='squeeze'&&jar.ph!=='leave';if(jb)drawJar();drawOcto();if(!jb)drawJar();camoVeil()} // in front of the jar while working on it, behind the glass once inside
+ if(isAnt()){drawSugar();drawAnt()}else if(isDrake()){drawLanterns();drawDrake();drawBolts()}else if(isDragon()){drawPoolBack();drawDragon();drawPoolFront()}else if(wolf()){drawWolf();drawRope();for(const b of toys)if(b.ball&&b.held!=null)drawBall(b);if(painted())drawForeGrass()}else{const jb=jar&&jar.ph!=='inside'&&jar.ph!=='squeeze'&&jar.ph!=='leave';if(jb)drawJar();drawOcto();if(!jb)drawJar();camoVeil()} // in front of the jar while working on it, behind the glass once inside
  for(const k of ink)g.fillCircle(k.x,k.y,k.r,rgbf([70,50,120],k.l));
  for(const b of bubbles)g.drawCircle(b.x,b.y,b.r,rgb(140,200,255));
  for(const h of hearts)heart(h.x,h.y,rgbf([255,90,160],Math.min(1,h.l*1.4)));
@@ -1449,7 +1875,7 @@ function layout(){
 function setPet(){
  if(O.pet===opt.pet)return;
  O.pet=opt.pet;S=pets[opt.pet];
- for(const a of[food,toys,hearts,ink,sparks,bubbles,zs])a.length=0;crab=null;crabs.length=0;jar=null;rope=null;pool=null;$('crabBtn').style.display=wolf()?'none':'';$('comboBtn').textContent='Feed + Play: '+(isDragon()?'a paddling pool':wolf()?'tug of war':'drop a shrimp jar');
+ for(const a of[food,toys,hearts,ink,sparks,bubbles,zs])a.length=0;crab=null;crabs.length=0;jar=null;rope=null;pool=null;sugar=null;lanterns=null;bolts.length=0;Object.assign(O,{trip:null,carry:null,flying:false,fk:0,sitK:0,va:0,ta:0,rear:0});$('crabBtn').style.display=wolf()?'none':'';$('comboBtn').textContent='Feed + Play: '+(isAnt()?'a sugar cube':isDrake()?'paper lanterns':isDragon()?'a paddling pool':wolf()?'tug of war':'drop a shrimp jar');
  Object.assign(O,{x:160,y:wolf()?GY-32:110,vx:0,vy:0,tx:160,ty:110,jy:0,jvy:0,idleT:0,timer:1,mode:lights?'idle':'sleep',restX:wolf()?84:250});
  $('nm').value=S.name;$('tip').textContent=TX[opt.pet].tip;$('msg').textContent=moodLine();
 }
@@ -1495,7 +1921,7 @@ function loop(now){
   for(const[k,v]of[['F',S.full],['H',S.happy],['E',S.energy]]){$('b'+k).style.width=v+'%';$('v'+k).textContent=Math.round(v)}
   $('dCalls').textContent=g.n;
   if(msgT<=0)$('msg').textContent=moodLine();
-  if(opt.view==='holo'){const gc=(isDragon()?[235,170,90]:wolf()?[150,165,200]:O.col).map(v=>v|0).join(',');stage.style.setProperty('--gc',`rgba(${gc},.4)`);stage.style.setProperty('--gh',`rgba(${gc},.14)`)}
+  if(opt.view==='holo'){const gc=(isAnt()?[230,110,60]:isDrake()?[90,140,240]:isDragon()?[235,170,90]:wolf()?[150,165,200]:O.col).map(v=>v|0).join(',');stage.style.setProperty('--gc',`rgba(${gc},.4)`);stage.style.setProperty('--gh',`rgba(${gc},.14)`)}
  }
  if(ft>1){$('dFps').textContent=Math.round(fc/ft);fc=0;ft=0}
 }

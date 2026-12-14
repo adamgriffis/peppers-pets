@@ -8,7 +8,7 @@
 #include <stdarg.h>
 
 PetKind kind = OCTO;
-Stats pets[3] = {{80, 75, 90}, {80, 75, 90}, {80, 75, 90}};
+Stats pets[NPETS] = {{80, 75, 90}, {80, 75, 90}, {80, 75, 90}, {80, 75, 90}, {80, 75, 90}};
 Stats* S = &pets[0];
 Pet O;
 ColHist hist;
@@ -34,7 +34,7 @@ float rnd(float a, float b) { return a + (esp_random() / 4294967296.0f) * (b - a
 uint16_t rgbf(Col c, float k) {
   return rgb((int)clampf(c.r * k, 0, 255), (int)clampf(c.g * k, 0, 255), (int)clampf(c.b * k, 0, 255));
 }
-static const char* NAMES[3] = {PET_NAME_OCTOPUS, PET_NAME_WOLF, PET_NAME_DRAGON};
+static const char* NAMES[NPETS] = {PET_NAME_OCTOPUS, PET_NAME_WOLF, PET_NAME_DRAGON, PET_NAME_ANT, PET_NAME_DRAKE};
 const char* nm() { return NAMES[kind]; }
 
 static void say(const char* fmt, ...) {
@@ -46,10 +46,12 @@ static void say(const char* fmt, ...) {
 }
 
 struct Txt { const char *food, *rest, *poked, *toy; };
-static const Txt TXT[3] = {
+static const Txt TXT[NPETS] = {
   {"pellet", "curls up by the rock", "inked! Too many pokes.", "Bubbles! %s wants to pop them."},
   {"chunk of meat", "howls at the moon, then curls up by the den", "growls. Too many pokes!", "Ball! %s is off like a shot."},
   {"cricket", "heads for its burrow and settles down for the night", "flares a black beard and gapes. Too many pokes!", "A fly! %s is tracking it."},
+  {"crumb", "heads down the tunnel to the nest", "rears up, opens its jaws and sprays. Too many pokes!", "A leaf! %s wants to carry it."},
+  {"fish", "heads back to its cave for the night", "hisses and flares its wings. Too many pokes!", "A balloon! %s is lining up a shot."},
 };
 
 // ---------- helpers ----------
@@ -103,7 +105,14 @@ static void spawnCrab(bool manual);
 void actPlay() {
   if (O.mode == M_SLEEP) { say("%s is asleep. Turn the lights on first.", nm()); return; }
   if (S->energy < 12) { say("%s is too tired to play.", nm()); return; }
-  if (isDragon()) {
+  if (isAnt()) {
+    if (O.carry == 3) { say("%s already has a leaf.", nm()); return; }
+    toys.clear(); Toy* p = toys.add(); p->kind = T_LEAF; p->x = rnd(50, 270); p->y = -10; p->vyr = .7f; p->ph = rnd(0, TAU); p->r = 8;
+  } else if (isDrake()) {
+    for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALLOON) { say("There is already a balloon up."); return; }
+    static const Col BC[4] = {{240, 80, 80}, {250, 190, 60}, {90, 200, 120}, {200, 110, 240}};
+    Toy* p = toys.add(); if (!p) return; p->kind = T_BALLOON; p->x = rnd(60, 250); p->y = GY - 6; p->vy = -.42f; p->ph = rnd(0, TAU); p->r = 7; p->c = BC[(int)rnd(0, 3.99f)];
+  } else if (isDragon()) {
     toys.clear(); bool l = rnd(0, 1) < .5f; Toy* p = toys.add();
     p->kind = T_FLY; p->x = l ? -6 : 326; p->y = rnd(60, 120); p->r = 3; p->ph = rnd(0, TAU); p->life = 16;
   } else if (wolfLike()) {
@@ -272,12 +281,15 @@ static void updPool(float dt, float f) {
   if (fabsf(P.fx - P.x) > 36) { P.fx = P.x + sgn(P.fx - P.x) * 36; P.fv = -P.fv; }
   if (P.ph == PP_DEFLATE) { P.s -= dt * .8f; if (P.s <= 0) P.on = false; }
 }
+static void dropSugar();
+static void dropLanterns();
 void actCombo() {
-  if (isDragon()) dropPool(); else if (isWolf()) dropRope(); else dropJar();
+  if (isAnt()) dropSugar(); else if (isDrake()) dropLanterns(); else if (isDragon()) dropPool(); else if (isWolf()) dropRope(); else dropJar();
 }
 
 static uint32_t taps[4]; static int tapN = 0;
 static void petCentre(float& cx, float& cy) {
+  if (isAnt() || isDrake()) { cx = O.cx; cy = O.cy; return; }
   cx = wolfLike() ? O.x + O.dir * 8 : O.x;
   cy = wolfLike() ? GY - 36 - O.jy : O.y + 4;
 }
@@ -306,7 +318,7 @@ static void stroke(float x, float y) {
 void actPet() { float cx, cy; petCentre(cx, cy); stroke(cx, cy - 10); }
 void tapAt(float x, float y) {
   float cx, cy; petCentre(cx, cy);
-  if (hypotf(x - cx, y - cy) < (wolfLike() ? 36 : 30)) stroke(x, y);
+  if (hypotf(x - cx, y - cy) < (isAnt() ? 26 : isDrake() ? 40 : wolfLike() ? 36 : 30)) stroke(x, y);
   else if (y < 225) actFeed(x);
 }
 
@@ -631,6 +643,9 @@ static void dragonAI(float dt, float f) {
   O.y = groundY(O.x) - 12 - O.jy;
 }
 
+#include "ant_world.inc"
+#include "drake_world.inc"
+
 // ---------- step ----------
 void step(float dt) {
   t += dt; float f = dt * 30, m = dt / 60 * timeScale; bool asleep = O.mode == M_SLEEP;
@@ -638,13 +653,13 @@ void step(float dt) {
   S->happy = clampf(S->happy - (.7f + (S->full < 25 ? .8f : 0) + (S->energy < 20 ? .4f : 0)) * m);
   S->energy = clampf(S->energy + (asleep ? 4 : -.6f) * m);
   O.timer -= dt; O.flash = max(0.f, O.flash - dt * 1.2f); O.joy -= dt;
-  if (isDragon()) dragonAI(dt, f); else if (wolfLike()) wolfAI(dt, f); else { octoAI(dt, f); armsUpdate(dt); }
+  if (isAnt()) antAI(dt, f); else if (isDrake()) drakeAI(dt, f); else if (isDragon()) dragonAI(dt, f); else if (wolfLike()) wolfAI(dt, f); else { octoAI(dt, f); armsUpdate(dt); }
   float lkx = O.tx, lky = O.ty; int nf = nearestFood(), nt = nearestToy();
   if (nf >= 0) { lkx = food[nf].x; lky = food[nf].y; } else if (nt >= 0) { lkx = toys[nt].x; lky = toys[nt].y; }
   O.lx += (clampf((lkx - O.x) / 40, -1, 1) - O.lx) * .15f * f; O.ly += (clampf((lky - O.y) / 40, -1, 1) - O.ly) * .15f * f;
   O.blink -= dt; if (O.blink < 0) { O.bl = .13f; O.blink = rnd(2, 5); } O.bl -= dt;
 
-  float floorY = wolfLike() ? GY - 3 : 226;
+  float floorY = isAnt() ? AY - 2 : wolfLike() ? GY - 3 : 226;
   for (int i = 0; i < food.n; i++) {
     Food& p = food[i];
     if (p.y < floorY) { if (wolfLike()) p.vy += .12f * f; p.y = min(floorY, p.y + p.vy * f); if (!wolfLike()) p.x += sinf(t * 2 + p.ph) * .25f * f; }
@@ -687,7 +702,7 @@ void step(float dt) {
   for (int i = 0; i < hearts.n; i++) { hearts[i].y -= .5f * f; hearts[i].l -= dt * .7f; }
   for (int i = 0; i < sparks.n; i++) { Spark& s = sparks[i]; s.x += s.vx * f; s.y += s.vy * f; s.l -= dt * 1.6f; }
   for (int i = 0; i < ink.n; i++) { Ink& k = ink[i]; k.r += k.vr * f * .5f; k.x += k.vx * f; k.y += k.vy * f; k.l -= dt * .32f; }
-  bool bedded = isDragon() ? dragonBedded() : wolfLike() ? wolfBedded() : octoBedded();
+  bool bedded = isAnt() ? antBedded() : isDrake() ? drakeBedded() : isDragon() ? dragonBedded() : wolfLike() ? wolfBedded() : octoBedded();
   if (O.mode == M_SLEEP && bedded) {
     O.zz -= dt;
     if (O.zz < 0) { O.zz = 1.5f; Zz* z = zs.add(); if (z) *z = {O.x + (wolfLike() ? O.dir * 20 : 12), O.y - (wolfLike() ? 4 : 26), 1}; }
@@ -709,7 +724,7 @@ void step(float dt) {
 
 void setPet(PetKind k) {
   kind = k; S = &pets[k];
-  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1; jar.on = rope.on = pool.on = false;
+  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1; jar.on = rope.on = pool.on = false; sugar.on = false; lanterns.on = false; nBolts = 0;
   O = Pet();
   O.y = wolfLike() ? GY - 32 : 110; O.mode = lights ? M_IDLE : M_SLEEP; O.restX = wolfLike() ? 84 : 250;
   hist.n = 0;

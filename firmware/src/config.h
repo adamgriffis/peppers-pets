@@ -47,7 +47,7 @@
 #define LONG_PRESS_MS 800
 
 // ---- Defaults (all of these can be changed at run time and are saved) ----
-#define DEFAULT_PET 0           // 0 octopus, 1 wolf, 2 bearded dragon
+#define DEFAULT_PET 0           // 0 octopus, 1 wolf, 2 bearded dragon, 3 ant, 4 black dragon
 #define DEFAULT_MIRROR true     // the 45 degree reflector flips the picture
 #define DEFAULT_HOLO true       // hologram art (bright on black) instead of full backdrops
 #define DEFAULT_HUD true        // meters in the top left corner
@@ -57,5 +57,7 @@
 #define PET_NAME_OCTOPUS "Pip"
 #define PET_NAME_WOLF    "Ash"
 #define PET_NAME_DRAGON  "Spike"
+#define PET_NAME_ANT     "Atom"
+#define PET_NAME_DRAKE   "Onyx"
 
 #define TARGET_FPS 30
