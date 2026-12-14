@@ -164,6 +164,15 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
   <p class="hint">Size 2.4in and 2.8in use CSS millimetres, so they are close to real size, not exact. Pure black pixels vanish in the cube, which is why the pet is bright art on black.</p>
  </div>
  <div class="card">
+  <h3>Clock, weather and notes</h3>
+  <div class="row">Weather<div class="seg" data-k="wx"><button data-v="live">Live</button><button data-v="0">Clear</button><button data-v="1">Cloudy</button><button data-v="2">Fog</button><button data-v="4">Rain</button><button data-v="5">Snow</button><button data-v="6">Storm</button></div></div>
+  <div class="row">Lights<div class="seg" data-k="clk"><button data-v="on">Follow the clock</button><button data-v="off">By hand</button></div></div>
+  <p class="hint" id="wxInfo">The tank looks up the weather where it is. Bedtime is 8:30 PM: the lights go off. They come back on at 7 AM.</p>
+  <div class="row"><input id="noteTxt" maxlength="60" placeholder="Try a love note" style="flex:1;min-width:0;background:#0a111f;color:inherit;border:1px solid #2b3d5c;border-radius:8px;padding:8px 10px;font:inherit"><button class="btn" id="noteBtn" style="flex:0 0 auto">Show it</button></div>
+  <div class="row"><button class="btn" id="alarmBtn">Test the alarm</button><a class="lnk" href="https://peppers-pets.adamgriffis.me/notes" target="_blank" rel="noopener">Send real notes and set alarms</a></div>
+  <p class="hint">On the tank, notes and alarms come from the notes page. Any button stops the alarm. Ash howls; Pip and Spike beep.</p>
+ </div>
+ <div class="card">
   <h3>Device budget, live</h3>
   <dl class="kv">
    <dt>Frame rate</dt><dd class="hi" id="dFps">0</dd>
@@ -258,13 +267,13 @@ const g={n:0,dim:1,
 
 // ---------- state ----------
 const DEFS={octopus:{name:'Pip',full:80,happy:75,energy:90},wolf:{name:'Ash',full:80,happy:75,energy:90},dragon:{name:'Spike',full:80,happy:75,energy:90}};
-const OPT={snd:'on',art:'codex',pet:'octopus',view:'screen',size:'fit',pal:'color',fps:'30',sp:'10',hud:true,dec:true};
+const OPT={snd:'on',art:'codex',pet:'octopus',view:'screen',size:'fit',pal:'color',fps:'30',sp:'10',hud:true,dec:true,wx:'live',clk:'on'};
 let pets={octopus:{...DEFS.octopus},wolf:{...DEFS.wolf},dragon:{...DEFS.dragon}},opt={...OPT},lastSave=Date.now();
 try{const s=JSON.parse(localStorage.getItem('octopet.v1')||'null');
  if(s){opt={...OPT,...s.opt};
   if(s.pets){for(const k in pets)pets[k]={...pets[k],...(s.pets[k]||{})};lastSave=s.last||lastSave}
   else if(s.S){pets.octopus={...pets.octopus,...s.S};lastSave=s.S.last||lastSave}}}catch(e){}
-{const mins=Math.min(720,Math.max(0,(Date.now()-lastSave)/60000));for(const p of Object.values(pets)){delete p.last;p.full=clamp(p.full-mins*.3);p.happy=clamp(p.happy-mins*.25);p.energy=clamp(p.energy+mins*.5)}}
+{const mins=Math.min(720,Math.max(0,(Date.now()-lastSave)/60000));for(const p of Object.values(pets)){delete p.last;p.full=clamp(p.full-mins*.1);p.happy=clamp(p.happy-mins*.08);p.energy=clamp(p.energy+mins*.5)}}
 let S=pets[opt.pet]||pets.octopus;
 const save=()=>{try{localStorage.setItem('octopet.v1',JSON.stringify({pets,opt,last:Date.now()}))}catch(e){}};
 const isWolf=()=>opt.pet==='wolf',isDragon=()=>opt.pet==='dragon',wolf=()=>opt.pet!=='octopus'; // wolf(): any pet that walks on the ground
@@ -456,14 +465,14 @@ function drawPoolFront(){const P=pool;if(!P)return;const s=P.s,rx=56*s+4,h=10*s,
 // Feed and Play pressed together: a surprise for each pet (a shrimp jar, a rope, a paddling pool)
 function combo(){if(isDragon())dropPool();else if(wolf())dropRope();else dropJar()}
 const act={feed:()=>feed(),play,lights:()=>setLights(!lights),crab:()=>spawnCrab(true),combo};
-document.querySelectorAll('[data-a]:not(.hb)').forEach(b=>b.addEventListener('click',()=>act[b.dataset.a]()));
+document.querySelectorAll('[data-a]:not(.hb)').forEach(b=>b.addEventListener('click',()=>{if(alarm.on){stopAlarm(true);return}act[b.dataset.a]()}));
 // Feed and Play fire when let go, so that holding both together can be told apart and gives the surprise instead
 const held={},chord={on:false};
-function press(a){if(a!=='feed'&&a!=='play'){act[a]();return}held[a]=true;if(held.feed&&held.play&&!chord.on){chord.on=true;combo()}}
+function press(a){if(alarm.on){stopAlarm(true);held.feed=held.play=false;chord.on=true;return}if(a!=='feed'&&a!=='play'){act[a]();return}held[a]=true;if(held.feed&&held.play&&!chord.on){chord.on=true;combo()}}
 function release(a){if(!held[a])return;held[a]=false;if(!chord.on)act[a]();if(!held.feed&&!held.play)chord.on=false}
 document.querySelectorAll('.hb').forEach(b=>{const a=b.dataset.a;b.addEventListener('pointerdown',e=>{e.preventDefault();press(a)});b.addEventListener('pointerup',()=>release(a));b.addEventListener('pointerleave',()=>release(a));b.addEventListener('contextmenu',e=>e.preventDefault())});
 const KEYA={f:'feed',p:'play'};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.repeat)return;const k=e.key.toLowerCase();if(KEYA[k])press(KEYA[k]);if(k==='l')setLights(!lights);if(k==='c')spawnCrab(true);if(k==='j')combo()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.repeat)return;const k=e.key.toLowerCase();if(alarm.on&&'fplcj'.includes(k)){stopAlarm(true);chord.on=true;return}if(KEYA[k])press(KEYA[k]);if(k==='l')setLights(!lights);if(k==='c')spawnCrab(true);if(k==='j')combo()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYA[k])release(KEYA[k])});
 
 let taps=[];
@@ -676,8 +685,9 @@ function wolfAI(dt,f){
 }
 function step(dt){
  t+=dt;const f=dt*30,m=dt/60*(+opt.sp),asleep=O.mode==='sleep';
- S.full=clamp(S.full-1.0*m);
- S.happy=clamp(S.happy-(.7+(S.full<25?.8:0)+(S.energy<20?.4:0))*m);
+ const sk=asleep?.1:1; // asleep, hunger and boredom build ten times slower, so a night's sleep does not empty the meters
+ S.full=clamp(S.full-1.0*sk*m);
+ S.happy=clamp(S.happy-(.7+(S.full<25?.8:0)+(S.energy<20?.4:0))*sk*m);
  S.energy=clamp(S.energy+(asleep?4:-.6)*m);
  O.timer-=dt;O.flash=Math.max(0,O.flash-dt*1.2);O.joy-=dt;
  if(isDragon())dragonAI(dt,f);else if(wolf())wolfAI(dt,f);else{octoAI(dt,f);updArms(dt)}
@@ -708,6 +718,8 @@ function step(dt){
  for(const b of bubbles){b.y-=.55*f;b.x+=Math.sin(t*3+b.ph)*.2*f}
  for(let i=bubbles.length;i--;)if(bubbles[i].y<-6)bubbles.splice(i,1);
  for(const h of hearts){h.y-=.5*f;h.l-=dt*.7}
+ for(let i=rainHearts.length;i--;){const h=rainHearts[i];h.y+=(.9+h.l*1.3)*f;h.x+=Math.sin(t*2+i)*.3*f;if(h.y>250)rainHearts.splice(i,1)}
+ stepWeather(dt);
  for(const s of sparks){s.x+=s.vx*f;s.y+=s.vy*f;s.l-=dt*1.6}
  for(const k of ink){k.r+=k.vr*f*.5;k.x+=k.vx*f;k.y+=k.vy*f;k.l-=dt*.32}
  if(O.mode==='sleep'&&(isDragon()?dragonBedded():wolf()?wolfBedded():octoBedded())){O.zz-=dt;if(O.zz<0){O.zz=1.5;zs.push({x:O.x+(wolf()?O.dir*20:12),y:O.y-(wolf()?4:26),l:1})}}
@@ -1395,6 +1407,98 @@ function drawHud(){
   g.fillRect(16,y,40,5,rgb(24,34,56));g.fillRect(16,y,Math.round(40*v/100),5,v<25?rgb(255,70,70):c)});
  g.dim=d;
 }
+// ---------- weather, clock, love notes and the alarm (the tank's net.cpp and main.cpp) ----------
+// Weather kinds match the tank: 0 clear, 1 cloudy, 2 fog, 3 drizzle, 4 rain, 5 snow, 6 storm.
+// Live weather: Open-Meteo for the place your internet connection is in (no key needed).
+const WX_NAMES=['clear','cloudy','foggy','drizzle','rain','snow','a thunderstorm'];
+let liveWx=null,liveTemp=null;
+function wmo(c){return c<=1?0:c<=3?1:c===45||c===48?2:c>=51&&c<=57?3:(c>=61&&c<=67)||(c>=80&&c<=82)?4:(c>=71&&c<=77)||c===85||c===86?5:c>=95?6:1}
+async function fetchWeather(){
+ try{const loc=await(await fetch('https://ipapi.co/json/')).json();
+  const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=weather_code,temperature_2m`)).json();
+  liveWx=wmo(d.current.weather_code);liveTemp=d.current.temperature_2m;
+  $('wxInfo').textContent=`Live weather${loc.city?' in '+loc.city:''}: ${WX_NAMES[liveWx]}, ${Math.round(liveTemp*1.8+32)}°F. Bedtime is 8:30 PM: the lights go off. They come back on at 7 AM.`;
+ }catch(e){$('wxInfo').textContent='Live weather is not available here, so the sky stays clear. Pick a kind to see it. Bedtime is 8:30 PM: the lights go off. They come back on at 7 AM.'}
+}
+fetchWeather();setInterval(fetchWeather,15*60000);
+const wxNow=()=>opt.wx==='live'?(liveWx??0):+opt.wx;
+const wxp=[];let wxKind=-1,flashK=0,boltT=0,boltX=0,nextBolt=6;
+const wxCount=w=>w===3?28:w===4?64:w===6?90:w===5?80:0,wxWet=w=>w===3||w===4||w===6,wxCloudy=w=>w!==0&&w!==2;
+function wxSpawn(p,w,top){p.x=rnd(-20,W+10);p.y=top?rnd(-20,0):rnd(0,H);p.l=rnd(.5,1);p.v=w===5?rnd(.35,.8):w===3?rnd(3.5,5):rnd(6,8.5);
+ if(!wolf()&&wxWet(w)){p.y=rnd(4,14);p.v=rnd(0,1)}} // in Pip's tank the rain is ripples on the surface; v is the ripple's age
+function stepWeather(dt){
+ const f=dt*30,w=wxNow();
+ if(w!==wxKind||wxp.length!==wxCount(w)){if(w!==wxKind&&wxKind>=0)say(weatherLine(w));wxKind=w;wxp.length=0;for(let i=0;i<wxCount(w);i++){const p={};wxSpawn(p,w,false);wxp.push(p)}}
+ const wind=w===6?2.2:w===4?1:.4;
+ wxp.forEach((p,i)=>{
+  if(!wolf()&&wxWet(w)){p.v+=dt*(w===3?.7:1.1);if(p.v>1){wxSpawn(p,w,true);p.v=0}return}
+  if(w===5){p.y+=p.v*f;p.x+=Math.sin(t*1.3+i)*.3*f;if(p.y>(wolf()?H:70))wxSpawn(p,w,true)}
+  else{p.y+=p.v*f;p.x+=wind*f*.5;if(p.y>H)wxSpawn(p,w,true)}});
+ flashK=Math.max(0,flashK-dt*2.5);boltT-=dt;
+ if(w===6&&(nextBolt-=dt)<=0){flashK=1;boltT=.18;boltX=rnd(40,W-40);nextBolt=rnd(7,18)}
+}
+function weatherLine(w){const sc=isDragon()?'the desert':isWolf()?`${nm()}'s forest`:'the water';
+ return['The sky is clear over ','Clouds roll over ','Fog drifts over ','A light drizzle falls on ','It is raining on ','Snow is falling on ','A thunderstorm rolls over '][w]+sc+'.'}
+function drawWeatherBack(){
+ const w=wxKind,holo=opt.view==='holo';
+ if(!wolf()){if(wxCloudy(w)||w===2)g.fillRectA(0,0,W,H,rgb(20,30,50),w===6?.3:.15);return}
+ if(wxCloudy(w)){
+  if(!holo)g.fillRectA(0,0,W,H,w===6?rgb(30,34,48):rgb(70,78,92),w===1?.2:w===6?.45:.32);
+  const cc=w===6?[78,82,100]:w===1||w===5?[205,210,222]:[140,146,162];
+  for(let i=0;i<6;i++){const x=(i*71+t*(2+i*.7))%(W+140)-70,y=16+(i%3)*11;
+   for(let k=-3;k<=3;k++)g.fillCircleA(x+k*13,y-(3-Math.abs(k))*4,18-Math.abs(k)*3,rgbf(cc,lights?1:.45),holo?.45:.7)}
+ }
+ if(w===2)for(let i=0;i<6;i++)g.fillRectA(0,60+i*30,W,30,rgb(205,210,220),(holo?.1:.2)+i*.06);
+}
+function drawWeatherFront(){
+ const w=wxKind;
+ if(!wolf()&&wxWet(w)){for(const p of wxp){const r=1+p.v*12,a=(1-p.v)*(.5+.5*p.l),c=rgb(225,245,255);
+   g.fillRectA(p.x-r,p.y,3,1,c,a);g.fillRectA(p.x+r-3,p.y,3,1,c,a);g.fillRectA(p.x-r*.6,p.y+2,2,1,c,a*.7);g.fillRectA(p.x+r*.6-2,p.y+2,2,1,c,a*.7);
+   if(p.v<.2)g.fillRectA(p.x,p.y-5,1,4,c,a)}}
+ else if(w===5){for(const p of wxp){const a=wolf()?p.l:p.l*clamp(1-p.y/70,0,1),c=rgb(245,248,255);g.fillRectA(p.x,p.y,2,2,c,a);
+   if(p.l>.8){g.fillRectA(p.x-1,p.y,4,1,c,a*.7);g.fillRectA(p.x+1,p.y-1,1,4,c,a*.7)}}}
+ else if(wxWet(w)){const len=w===3?6:11,wind=w===6?2.2:w===4?1:.4;
+  for(const p of wxp){const c=rgbf([200,222,255],.6+.4*p.l);g.drawLine(p.x,p.y,p.x-wind*len*.3,p.y-len,c);
+   if(w!==3&&p.l>.75)g.drawLine(p.x+1,p.y,p.x+1-wind*len*.3,p.y-len,c)}}
+ if(boltT>0&&wolf()){let x=boltX,y=20;const c=rgb(250,250,255);for(let i=0;i<6;i++){const nx=x+rnd(-10,10),ny=y+16;g.drawLine(x,y,nx,ny,c);g.drawLine(x+1,y,nx+1,ny,c);x=nx;y=ny}}
+ if(flashK>0)g.fillRectA(0,0,W,H,rgb(235,240,255),.45*flashK*flashK);
+}
+// Lights follow the clock: off at 8:30 PM, on at 7 AM. Only the change itself switches them,
+// so the Lights button still works until the next one.
+const LIGHTS_ON_MIN=7*60,LIGHTS_OFF_MIN=20*60+30;let lastWant=null;
+function clockTick(){
+ if(opt.clk!=='on'){lastWant=null;return}
+ const d=new Date(),mins=d.getHours()*60+d.getMinutes(),want=mins>=LIGHTS_ON_MIN&&mins<LIGHTS_OFF_MIN;
+ if(want!==lastWant){lastWant=want;if(want!==lights){setLights(want);if(!want)say(`Bedtime. ${nm()} ${tx('rest')}.`)}}
+}
+// Love notes: hearts fall from the top, a chime plays, and the note shows twice more.
+const rainHearts=[],note={text:'',rep:0,again:0};
+function heartRain(n){for(let i=0;i<n;i++)rainHearts.push({x:rnd(8,312),y:rnd(-120,-6),l:rnd(.6,1)})}
+function tone(ac,at,dur,hz,amp){const o=ac.createOscillator(),o2=ac.createOscillator(),gn=ac.createGain(),g2=ac.createGain();o.frequency.value=hz;o2.frequency.value=hz*2;g2.gain.value=.3;
+ gn.gain.setValueAtTime(0,at);gn.gain.linearRampToValueAtTime(amp,at+.006);gn.gain.exponentialRampToValueAtTime(.0005,at+dur);
+ o.connect(gn);o2.connect(g2);g2.connect(gn);gn.connect(ac.destination);o.start(at);o2.start(at);o.stop(at+dur);o2.stop(at+dur)}
+function playChime(){const ac=audioOn();if(!ac)return;const t0=ac.currentTime+.02;[[0,1047],[.16,1319],[.32,1568]].forEach(([d,hz],i)=>tone(ac,t0+d,i<2?.6:.8,hz,.08))}
+function playAlarm(){const ac=audioOn();if(!ac)return;const t0=ac.currentTime+.02;for(let i=0;i<4;i++)tone(ac,t0+i*.2,.12,1760,.1)}
+function showNote(text){
+ note.text=text;note.rep=2;note.again=45;heartRain(28);playChime();
+ say(`❤️ ${text} ❤️`);msgT=9;S.happy=clamp(S.happy+10);O.joy=1.5;
+ for(let i=0;i<6;i++)hearts.push({x:O.x+rnd(-24,24),y:O.y-rnd(10,40),l:rnd(.8,1.4)});
+}
+$('noteBtn').addEventListener('click',()=>{const v=$('noteTxt').value.trim();if(!v)return;showNote(v);$('noteTxt').value=''});
+$('noteTxt').addEventListener('keydown',e=>{if(e.key==='Enter')$('noteBtn').click()});
+// The alarm clock: lights on, the pet wakes, Ash howls and the others beep, until a button is pressed (or 3 minutes).
+const alarm={on:false,since:0,next:0};
+function ringAlarm(){if(isWolf()){if(O.mode!=='howl'){O.mode='howl';O.timer=2.4}}else playAlarm()} // entering the howl pose plays the howl
+function startAlarm(){alarm.on=true;alarm.since=t;alarm.next=t+(isWolf()?4:2.5);if(!lights)setLights(true);if(O.mode==='sleep')wake();say('⏰ Wake up! Time to get up.');msgT=8;ringAlarm();$('alarmBtn').textContent='Stop the alarm'}
+function stopAlarm(byHand){alarm.on=false;$('alarmBtn').textContent='Test the alarm';if(byHand){say('Good morning! The alarm is off.');msgT=4}}
+$('alarmBtn').addEventListener('click',e=>{e.stopPropagation();alarm.on?stopAlarm(true):startAlarm()});
+let clockT=0;
+function tickExtras(dt){
+ if((clockT-=dt)<=0){clockT=1;clockTick()}
+ if(note.rep>0&&(note.again-=dt)<=0){say(`❤️ ${note.text} ❤️`);msgT=9;heartRain(12);note.rep--;note.again=45}
+ if(alarm.on){if(t-alarm.since>180)stopAlarm(false);else if(t>=alarm.next){ringAlarm();alarm.next=t+(isWolf()?4:2.5)}}
+}
+
 function draw(){
  g.n=0;g.dim=lights?1:(wolf()&&painted()?.9:.38);
  g.fillScreen(0);
@@ -1402,6 +1506,7 @@ function draw(){
  if(isDragon())drawDesert();
  else if(opt.dec)(wolf()?drawForest:drawReef)();
  else if(wolf())g.drawLine(0,GY,W,GY,rgb(40,52,46));
+ drawWeatherBack();
  for(const p of food){const k=p.rest>3&&!wolf()?Math.max(.2,1-(p.rest-3)/3):1;
   if(isDragon())drawCricket(p);
   else if(wolf()){g.fillEllipse(p.x,p.y-1,5,3,rgbf([190,60,60],k));g.fillCircle(p.x+6,p.y-2,1.5,rgb(235,230,220));g.fillCircle(p.x+6,p.y+1,1.5,rgb(235,230,220))}
@@ -1418,6 +1523,8 @@ function draw(){
  for(const s of sparks){const c=rgbf(s.c,s.l);g.drawPixel(s.x,s.y,c);g.drawPixel(s.x+1,s.y,c);g.drawPixel(s.x,s.y+1,c)}
  for(const z of zs){const s=4+(1-z.l)*4,c=rgbf([170,180,255],z.l);g.drawLine(z.x,z.y,z.x+s,z.y,c);g.drawLine(z.x+s,z.y,z.x,z.y+s,c);g.drawLine(z.x,z.y+s,z.x+s,z.y+s,c)}
  if(isWolf()&&O.mode==='startled'){const c=rgb(255,90,70),bx=O.x+O.dir*30,by=GY-78-O.jy;g.fillRect(bx,by,2,7,c);g.fillRect(bx,by+9,2,2,c)}
+ rainHearts.forEach((h,i)=>heart(h.x,h.y,rgbf([255,90+(i%3)*30,150])));
+ drawWeatherFront();
  if(opt.hud)drawHud();
 }
 // Panel output: RGB565 quantize or 1-bit ordered dither; for the cube, black becomes transparent.
@@ -1488,8 +1595,9 @@ function loop(now){
  if(opt.view==='holo')cube.style.transform=`rotateX(-7deg) rotateY(${Math.sin(now/2600)*16}deg)`;
  fc++;ft+=dt;ui+=dt;
  if(msgT>0)msgT-=dt;
- // every couple of minutes, a note from Adam
- loveT-=dt;if(loveT<=0){say(opt.pet==='octopus'?'❤️ Adam loves you ❤️':'❤️ Daddy loves you ❤️');msgT=6;loveT=rnd(110,150)}
+ // every couple of minutes, the tank's built-in note (a sent love note goes first)
+ loveT-=dt;if(loveT<=0){if(note.rep>0)loveT=30;else{say('❤️ Daddy loves you ❤️');msgT=6;loveT=rnd(110,150)}}
+ tickExtras(dt);
  if(ui>.25){
   ui=0;
   for(const[k,v]of[['F',S.full],['H',S.happy],['E',S.energy]]){$('b'+k).style.width=v+'%';$('v'+k).textContent=Math.round(v)}

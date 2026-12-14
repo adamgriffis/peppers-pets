@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 .env*
 tools/sim/render
+node_modules/

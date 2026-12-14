@@ -96,6 +96,38 @@ pio device monitor
 
 Type `?` and press Enter to see the commands. The pet's messages also show here.
 
+## WiFi setup (each tank, once)
+
+The tank needs WiFi for the clock, the weather, love notes and the alarm. Without WiFi the pets still work.
+
+1. Power the tank. With no WiFi saved, it opens a hotspot named **PeppersPets-Setup**. The caption says so every 45 seconds.
+2. On a phone, join **PeppersPets-Setup**. A setup page opens. If it does not, go to `http://192.168.4.1`.
+3. Tap **Configure WiFi**. Pick your home WiFi and type its password.
+4. Type the **tank name** exactly as it shows on the notes page (for example the name of the person the tank belongs to).
+5. Type the **love note passcode**. Tap **Save**.
+
+The tank joins the WiFi and remembers it. To start again (new router, new tank name), send `W` in the serial monitor.
+Send `T` to see the time, the weather and the tank's settings.
+
+## Love notes and alarms
+
+Open `https://peppers-pets.adamgriffis.me/notes` on a phone. Enter the passcode once; the browser remembers it.
+
+- **Notes.** Send to one tank or to every tank. Within a minute or two, hearts fall from the top of the screen, a chime plays, and the note shows. It shows twice more, 45 seconds apart.
+- **Alarm clocks.** Each tank has its own time and days. At alarm time the lights come on and the pet wakes. Ash howls; Pip and Spike beep. Any button stops it. It stops by itself after 3 minutes. The tank keeps the alarm if the WiFi goes down.
+
+The server settings are Vercel environment variables on the `peppers-pets` project:
+`NOTES_PASSCODE` (the passcode), `NOTES_TANKS` (the tank names, comma-separated) and
+`NOTES_BUILTIN` (a tank's every-two-minutes note, as `Name=text;Name=text`; the others say "Daddy loves you").
+The notes live in the Vercel Blob store `peppers-pets-notes`. After you change a variable, redeploy.
+
+## Clock and weather
+
+- **Lights.** They go off at 8:30 PM and come on at 7 AM (`LIGHTS_OFF_MIN` and `LIGHTS_ON_MIN` in `config.h`). Holding Pet still switches them by hand. The hand switch holds until the next scheduled change.
+- **Time away.** When the tank starts, it works out how long it was off (up to 12 hours). The pets get hungrier and less happy as if they slept through it. While a pet sleeps, hunger and boredom build ten times slower than when it is awake.
+- **Weather.** The tank finds its place from the internet connection and asks Open-Meteo every 15 minutes. To set the place by hand, put the latitude and longitude in `WEATHER_LAT` and `WEATHER_LON`. Clouds, fog, rain, snow and thunderstorms show in every scene. In Pip's tank the rain shows as ripples on the surface. Send `x` to step through every kind of weather for testing.
+- **Clock on screen.** The time and the outside temperature show under the meters.
+
 ## First start: checks
 
 Do these checks with the board on your desk, before it goes in the cube.
@@ -125,7 +157,10 @@ anywhere else to drop food there. Touch does not work through the cube.
 
 Serial commands: `f` feed, `p` play, `t` pet, `l` lights, `c` crab, `n` next pet,
 `m` mirror, `v` hologram or screen art, `i` invert colours, `h` meters, `k` captions,
-`s` pet time (1x, 10x, 60x), `r` reset the pet, `?` help.
+`s` pet time (1x, 10x, 60x), `r` reset the pet, `a` sound on or off, `+` / `-` volume,
+`T` clock and weather, `x` test weather, `A` test the alarm, `W` forget WiFi, `?` help.
+
+While the alarm rings, any button stops it and does nothing else.
 
 The firmware saves the pet's stats and all settings to flash every minute and after each settings change.
 
@@ -167,6 +202,7 @@ sudo apt install libsdl2-dev
 cd firmware && pio pkg install && cd ..   # downloads LovyanGFX into firmware/.pio
 tools/sim/build.sh
 mkdir -p frames && tools/sim/render frames
+mkdir -p wx && tools/sim/render wx firmware/assets/ wx   # every weather in each scene, and a love note
 ```
 
 ## Emulator hosting
@@ -180,6 +216,4 @@ vercel deploy --prod
 
 ## Not done yet
 
-- **Sound.** The board has a speaker amplifier (ES8311 codec). The wolf's howl and the crunch when Pip or Spike eats are silent on the device for now.
-- **Time away.** The board has no clock, so stats do not change while it is off. They continue from the last save.
 - **Custom wolf sheet.** The emulator's "My sheet" option is not on the device. Put a new sheet in the emulator and run the art script instead.

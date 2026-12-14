@@ -1,6 +1,8 @@
 // Drawing for the scenes and the three pets. Ported from the drawing half of
 // emulator/index.html, call for call, through the Gfx wrapper in gfx.h.
 #include "world.h"
+#include "net.h"
+#include "config.h"
 #include "gfx.h"
 #include "assets.h"
 #include "wolf_sheet.h"
@@ -604,6 +606,78 @@ static void drawDragon() {
   }
 }
 
+// ---------- weather (net.cpp reads it from Open-Meteo) ----------
+// Clouds and fog sit behind the pet; rain, snow and lightning fall in front of it.
+// In Pip's tank the rain shows as ripples on the surface and the snow melts as it sinks.
+struct WxP { float x, y, v, l; };
+static WxP wxp[90]; static int wxn = 0, wxKind = -1; static float wxLast = 0, flashK = 0, boltT = 0, boltX = 0, nextBolt = 6;
+static int wxCount(int w) { return w == WX_DRIZZLE ? 28 : w == WX_RAIN ? 64 : w == WX_STORM ? 90 : w == WX_SNOW ? 80 : 0; }
+static bool wxWet(int w) { return w == WX_DRIZZLE || w == WX_RAIN || w == WX_STORM; }
+static bool wxCloudy(int w) { return w != WX_CLEAR && w != WX_FOG; }
+static void wxSpawn(WxP& p, int w, bool top) {
+  p.x = rnd(-20, W + 10); p.y = top ? rnd(-20, 0) : rnd(0, H); p.l = rnd(.5f, 1);
+  p.v = w == WX_SNOW ? rnd(.35f, .8f) : w == WX_DRIZZLE ? rnd(3.5f, 5) : rnd(6, 8.5f);
+  if (!wolfLike() && wxWet(w)) { p.y = rnd(4, 14); p.v = rnd(0, 1); }  // ripple: v is its age
+}
+static void stepWeather() {
+  float dt = min(.1f, max(0.f, t - wxLast)), f = dt * 30; wxLast = t;
+  int w = weatherKnown() ? weatherNow() : WX_CLEAR;
+  if (w != wxKind) { wxKind = w; wxn = wxCount(w); for (int i = 0; i < wxn; i++) wxSpawn(wxp[i], w, false); }
+  float wind = w == WX_STORM ? 2.2f : w == WX_RAIN ? 1 : .4f;
+  for (int i = 0; i < wxn; i++) {
+    WxP& p = wxp[i];
+    if (!wolfLike() && wxWet(w)) { p.v += dt * (w == WX_DRIZZLE ? .7f : 1.1f); if (p.v > 1) wxSpawn(p, w, true), p.v = 0; continue; }
+    if (w == WX_SNOW) { p.y += p.v * f; p.x += sinf(t * 1.3f + i) * .3f * f; if (p.y > (wolfLike() ? H : 70)) wxSpawn(p, w, true); }
+    else { p.y += p.v * f; p.x += wind * f * .5f; if (p.y > H) wxSpawn(p, w, true); }
+  }
+  flashK = max(0.f, flashK - dt * 2.5f); boltT -= dt;
+  if (w == WX_STORM && (nextBolt -= dt) <= 0) { flashK = 1; boltT = .18f; boltX = rnd(40, W - 40); nextBolt = rnd(7, 18); }
+}
+static void drawWeatherBack() {
+  stepWeather();
+  int w = wxKind;
+  if (!wolfLike()) { if (wxCloudy(w) || w == WX_FOG) g.fillRectA(0, 0, W, H, rgb(20, 30, 50), w == WX_STORM ? .3f : .15f); return; }
+  if (wxCloudy(w)) {
+    if (!holo) g.fillRectA(0, 0, W, H, w == WX_STORM ? rgb(30, 34, 48) : rgb(70, 78, 92), w == WX_CLOUDY ? .2f : w == WX_STORM ? .45f : .32f);
+    Col cc = w == WX_STORM ? Col{78, 82, 100} : w == WX_CLOUDY || w == WX_SNOW ? Col{205, 210, 222} : Col{140, 146, 162};
+    for (int i = 0; i < 6; i++) {  // slow clouds along the top
+      float x = fmodf(i * 71 + t * (2 + i * .7f), W + 140) - 70, y = 16 + (i % 3) * 11;
+      for (int k = -3; k <= 3; k++) g.fillCircleA(x + k * 13, y - (3 - abs(k)) * 4, 18 - abs(k) * 3, rgbf(cc, lights ? 1 : .45f), holo ? .45f : .7f);
+    }
+  }
+  if (w == WX_FOG) for (int i = 0; i < 6; i++) g.fillRectA(0, 60 + i * 30, W, 30, rgb(205, 210, 220), (holo ? .1f : .2f) + i * .06f);
+}
+static void drawWeatherFront() {
+  int w = wxKind;
+  if (!wolfLike() && wxWet(w)) {  // ripples spreading on the surface
+    for (int i = 0; i < wxn; i++) {
+      // blended, not darkened, so they fade out over the bright surface of the screen art too
+      const WxP& p = wxp[i]; float r = 1 + p.v * 12, a = (1 - p.v) * (.5f + .5f * p.l); uint16_t c = rgb(225, 245, 255);
+      g.fillRectA(p.x - r, p.y, 3, 1, c, a); g.fillRectA(p.x + r - 3, p.y, 3, 1, c, a);
+      g.fillRectA(p.x - r * .6f, p.y + 2, 2, 1, c, a * .7f); g.fillRectA(p.x + r * .6f - 2, p.y + 2, 2, 1, c, a * .7f);
+      if (p.v < .2f) g.fillRectA(p.x, p.y - 5, 1, 4, c, a);
+    }
+  } else if (w == WX_SNOW) {
+    for (int i = 0; i < wxn; i++) {
+      const WxP& p = wxp[i]; float a = wolfLike() ? p.l : p.l * clampf(1 - p.y / 70, 0, 1);
+      uint16_t c = rgb(245, 248, 255); g.fillRectA(p.x, p.y, 2, 2, c, a);
+      if (p.l > .8f) { g.fillRectA(p.x - 1, p.y, 4, 1, c, a * .7f); g.fillRectA(p.x + 1, p.y - 1, 1, 4, c, a * .7f); }
+    }
+  } else if (wxWet(w)) {
+    float len = w == WX_DRIZZLE ? 6 : 11, wind = w == WX_STORM ? 2.2f : w == WX_RAIN ? 1 : .4f;
+    for (int i = 0; i < wxn; i++) {
+      const WxP& p = wxp[i]; uint16_t c = rgbf({200, 222, 255}, .6f + .4f * p.l);
+      g.drawLine(p.x, p.y, p.x - wind * len * .3f, p.y - len, c);
+      if (w != WX_DRIZZLE && p.l > .75f) g.drawLine(p.x + 1, p.y, p.x + 1 - wind * len * .3f, p.y - len, c);
+    }
+  }
+  if (boltT > 0 && wolfLike()) {  // a forked bolt from the clouds
+    float x = boltX, y = 20; uint16_t c = rgb(250, 250, 255);
+    for (int i = 0; i < 6; i++) { float nx = x + rnd(-10, 10), ny = y + 16; g.drawLine(x, y, nx, ny, c); g.drawLine(x + 1, y, nx + 1, ny, c); x = nx; y = ny; }
+  }
+  if (flashK > 0) g.fillRectA(0, 0, W, H, rgb(235, 240, 255), .45f * flashK * flashK);
+}
+
 // ---------- HUD, caption, frame ----------
 static void drawHud() {
   float d = g.dim; g.dim = max(d, .6f);
@@ -612,6 +686,14 @@ static void drawHud() {
     float y = 8 + i * 9;
     if (i == 0) g.fillCircle(9, y + 2, 2, c[i]); else if (i == 1) heart(9, y + 1, c[i]); else { g.fillCircle(9, y + 2, 3, c[i]); g.fillCircle(11, y + 1, 2, 0); }
     g.fillRect(16, y, 40, 5, rgb(24, 34, 56)); g.fillRect(16, y, roundf(40 * v[i] / 100), 5, v[i] < 25 ? rgb(255, 70, 70) : c[i]);
+  }
+  struct tm lt;  // the time and the outside temperature, once the tank is online
+  if (netClock(lt)) {
+    char b[20]; int h = lt.tm_hour % 12 ? lt.tm_hour % 12 : 12;
+    if (weatherKnown() && weatherTest() < 0) snprintf(b, sizeof b, "%d:%02d %d%c", h, lt.tm_min, (int)roundf(TEMP_FAHRENHEIT ? weatherTempC() * 1.8f + 32 : weatherTempC()), TEMP_FAHRENHEIT ? 'F' : 'C');
+    else snprintf(b, sizeof b, "%d:%02d", h, lt.tm_min);
+    LGFX_Sprite* sp = g.s; sp->setFont(&fonts::Font2); sp->setTextSize(1); sp->setTextDatum(lgfx::top_left);
+    sp->setTextColor(rgbf({190, 205, 235}, g.dim)); sp->drawString(b, 6, 35);
   }
   g.dim = d;
 }
@@ -721,6 +803,7 @@ void draw() {
   if (isDragon()) drawDesert();
   else if (wolfLike()) drawPaintedForest();
   else drawReef();
+  drawWeatherBack();
   for (int i = 0; i < food.n; i++) {
     Food& p = food[i]; float k = p.rest > 3 && !wolfLike() ? max(.2f, 1 - (p.rest - 3) / 3) : 1;
     if (isDragon()) drawCricket(p);
@@ -742,10 +825,13 @@ void draw() {
   }
   for (int i = 0; i < ink.n; i++) g.fillCircle(ink[i].x, ink[i].y, ink[i].r, rgbf({70, 50, 120}, ink[i].l));
   for (int i = 0; i < bubbles.n; i++) g.drawCircle(bubbles[i].x, bubbles[i].y, bubbles[i].r, rgb(140, 200, 255));
-  for (int i = 0; i < hearts.n; i++) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, min(1.f, hearts[i].l * 1.4f)));
+  // hearts fade by darkening, which reads as a fade on the black hologram art; on the bright screen art they just vanish
+  for (int i = 0; i < hearts.n; i++) if (holo || hearts[i].l > .3f) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, holo ? min(1.f, hearts[i].l * 1.4f) : 1));
   for (int i = 0; i < sparks.n; i++) { Spark& s = sparks[i]; uint16_t c = rgbf(s.c, s.l); g.drawPixel(s.x, s.y, c); g.drawPixel(s.x + 1, s.y, c); g.drawPixel(s.x, s.y + 1, c); }
   for (int i = 0; i < zs.n; i++) { Zz& z = zs[i]; float s = 4 + (1 - z.l) * 4; uint16_t c = rgbf({170, 180, 255}, z.l); g.drawLine(z.x, z.y, z.x + s, z.y, c); g.drawLine(z.x + s, z.y, z.x, z.y + s, c); g.drawLine(z.x, z.y + s, z.x + s, z.y + s, c); }
   if (isWolf() && O.mode == M_STARTLED) { uint16_t c = rgb(255, 90, 70); float bx = O.x + O.dir * 30, by = GY - 78 - O.jy; g.fillRect(bx, by, 2, 7, c); g.fillRect(bx, by + 9, 2, 2, c); }
+  for (int i = 0; i < rainHearts.n; i++) heart(rainHearts[i].x, rainHearts[i].y, rgbf({255, 90.f + (i % 3) * 30, 150}, 1));
+  drawWeatherFront();
   if (hudOn) drawHud();
   drawCaption();
 }

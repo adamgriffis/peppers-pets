@@ -7,3 +7,5 @@ extern bool soundOn;
 // The wolf's howl (synthesized like the emulator's), starting 0.45 s from now.
 void playHowl();
 extern float volume;  // master level, 1 = as set in config.h
+void playAlarm();  // four quick beeps (the alarm clock repeats it)
+void playChime();  // three rising notes when a love note arrives

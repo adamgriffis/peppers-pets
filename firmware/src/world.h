@@ -120,3 +120,10 @@ void actCombo();  // Feed and Play together
 void actPet();
 void tapAt(float x, float y);
 void resetPet();
+void clockLights(bool on);       // the clock's schedule: bedtime and morning
+void showNote(const char* text); // a love note sent from the website
+void sayWeather(int w);          // a caption when the weather changes
+void applyAway(float mins);
+void alarmRing(bool first);      // one ring of the alarm clock
+void alarmStop();
+extern Pool<Heart, 40> rainHearts;      // the stats catch up on the time the tank was off

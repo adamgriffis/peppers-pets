@@ -16,6 +16,7 @@ bool soundOn = true;
 float volume = 1;  // master level, set with + and - over serial (saved)
 static bool ready = false;
 static void renderHowl();
+static void renderTones();
 static TaskHandle_t task = nullptr;
 // The voice. Written by the main loop, read by the audio task; a new crunch replaces the old one.
 static const int16_t* volatile vClip = CRUNCH_PCM;
@@ -112,6 +113,7 @@ void audioInit() {
   Serial.printf("Audio: ES8311 %s\n", ok ? "ready" : "did not answer on I2C");
   digitalWrite(PIN_AUDIO_EN, LOW);  // amp on
   renderHowl();
+  renderTones();
   xTaskCreatePinnedToCore(audioTask, "audio", 4096, nullptr, 3, &task, 0);
   ready = true;
 }
@@ -166,6 +168,35 @@ static void renderHowl() {
     howlPcm[i] = (int16_t)constrain(y * env * 32767 * AUDIO_HOWL_GAIN, -32767.f, 32767.f);
   }
 }
+
+// ---------- alarm beeps and the love-note chime, rendered once into PSRAM ----------
+static int16_t *alarmPcm = nullptr, *chimePcm = nullptr;
+static int alarmLen = 0, chimeLen = 0;
+// a soft sine tone with a quick attack and an exponential fade, added into buf
+static void tone(int16_t* buf, int len, float at, float dur, float hz, float amp) {
+  const float fs = CRUNCH_RATE; int a = (int)(at * fs), n = (int)(dur * fs);
+  for (int i = 0; i < n && a + i < len; i++) {
+    float t = i / fs, env = min(1.f, t / .006f) * expf(-t * 5 / dur);
+    float v = sinf(2 * PI * hz * t) + .3f * sinf(4 * PI * hz * t);  // a little second harmonic: brighter, carries better
+    buf[a + i] = (int16_t)constrain(buf[a + i] + v * env * amp * 32767, -32767.f, 32767.f);
+  }
+}
+static void renderTones() {
+  const float fs = CRUNCH_RATE;
+  alarmLen = (int)(fs * 1.6f);  // four quick beeps, then a gap: the alarm repeats this
+  alarmPcm = (int16_t*)heap_caps_calloc(alarmLen, 2, MALLOC_CAP_SPIRAM);
+  if (alarmPcm) for (int i = 0; i < 4; i++) tone(alarmPcm, alarmLen, i * .2f, .12f, 1760, AUDIO_ALARM_GAIN);
+  chimeLen = (int)(fs * 1.2f);  // three rising bell notes (C, E, G)
+  chimePcm = (int16_t*)heap_caps_calloc(chimeLen, 2, MALLOC_CAP_SPIRAM);
+  if (chimePcm) { tone(chimePcm, chimeLen, 0, .6f, 1047, .22f); tone(chimePcm, chimeLen, .16f, .6f, 1319, .22f); tone(chimePcm, chimeLen, .32f, .8f, 1568, .22f); }
+}
+static void playClip(const int16_t* pcm, int len) {
+  if (!ready || !soundOn || !pcm) return;
+  vClip = pcm; vLen = len; vRate = 1; vGain = 1; vStartMs = millis(); vNew = true;
+  xTaskNotifyGive(task);
+}
+void playAlarm() { playClip(alarmPcm, alarmLen); }
+void playChime() { playClip(chimePcm, chimeLen); }
 
 void playHowl() {
   if (!ready || !soundOn || !howlPcm) return;
