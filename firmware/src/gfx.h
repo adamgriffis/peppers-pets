@@ -46,6 +46,9 @@ struct Gfx {
   void pushBG(const uint16_t* img, int iw, float x, float a = 1);
   // one sprite-sheet frame (fs x fs, 0 = transparent), optionally mirrored
   void pushFrame(const uint16_t* img, int fs, float x, float y, bool flip);
+  // one sprite-sheet frame (fs x fs, 0 = transparent), rotated by ang and zoomed by zx, zy (negative
+  // mirrors) about the frame point px, py, which lands on dx, dy: pushRotateZoom in the emulator
+  void pushRotateZoom(const uint16_t* img, int fs, float dx, float dy, float ang, float zx, float zy, float px, float py);
   // blend img over an ellipse (the octopus camouflage veil)
   void veil(const uint16_t* img, float cx, float cy, float rx, float ry, float a);
 };

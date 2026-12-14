@@ -736,8 +736,7 @@ void draw() {
   }
   for (int i = 0; i < toys.n; i++) {
     Toy& b = toys[i];
-    if (b.kind == T_LEAF) { if (!b.held) drawLeaf(b.x, b.y, sinf(t * 2 + b.ph) * .3f, 1.1f); }
-    else if (b.kind == T_BALLOON) drawBalloon(b);
+    if (b.kind == T_LEAF) { if (!b.held) drawLeaf(b.x, b.y, sinf(t * 2 + b.ph) * .3f, 1.1f, &PETAL); }
     else if (b.kind == T_FLY) drawFly(b);
     else if (b.kind == T_BALL) { if (!b.held) drawBall(b); }
     else { g.fillCircle(b.x, b.y, b.r, rgb(10, 50, 70)); g.drawCircle(b.x, b.y, b.r, rgb(120, 235, 255)); g.drawPixel(b.x - b.r * .4f, b.y - b.r * .4f, rgb(230, 255, 255)); }

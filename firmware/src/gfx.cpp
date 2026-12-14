@@ -156,6 +156,27 @@ void Gfx::pushFrame(const uint16_t* img, int fs, float x, float y, bool flip) {
   }
 }
 
+void Gfx::pushRotateZoom(const uint16_t* img, int fs, float dx, float dy, float ang, float zx, float zy, float px, float py) {
+  n++;
+  if (fabsf(zx) < .01f || fabsf(zy) < .01f) return;
+  uint16_t* buf = (uint16_t*)s->getBuffer();
+  float c = cosf(ang), sn = sinf(ang), ix = 1 / zx, iy = 1 / zy;
+  float r = fs * max(fabsf(zx), fabsf(zy)) * 1.42f;
+  int xa = max(0, (int)(dx - r)), xb = min(SCR_W - 1, (int)(dx + r) + 1);
+  int ya = max(0, (int)(dy - r)), yb = min(SCR_H - 1, (int)(dy + r) + 1);
+  for (int Y = ya; Y <= yb; Y++) {
+    float vy = Y + .5f - dy;
+    for (int X = xa; X <= xb; X++) {
+      float vx = X + .5f - dx;
+      int u = (int)floorf((vx * c + vy * sn) * ix + px), w = (int)floorf((-vx * sn + vy * c) * iy + py);
+      if (u < 0 || w < 0 || u >= fs || w >= fs) continue;
+      uint16_t v = img[w * fs + u];
+      if (!v) continue;
+      buf[Y * SCR_W + X] = sw(scale565(v, dim));
+    }
+  }
+}
+
 void Gfx::veil(const uint16_t* img, float cx, float cy, float rx, float ry, float a) {
   n++;
   uint16_t* buf = (uint16_t*)s->getBuffer();

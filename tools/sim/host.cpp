@@ -27,6 +27,7 @@ void loadAssets() {
   art.reefScr = loadBin(assetDir + "reef_scr.bin"); art.reefHolo = loadBin(assetDir + "reef_holo.bin");
   art.forestDay = loadBin(assetDir + "forest_day.bin"); art.forestNight = loadBin(assetDir + "forest_night.bin");
   art.forestHolo = loadBin(assetDir + "forest_holo.bin"); art.wolfSheet = loadBin(assetDir + "wolf_sheet.bin");
+  art.drakeSheet = loadBin(assetDir + "drake_sheet.bin");
 }
 
 static void savePPM(LGFX_Sprite& s, const std::string& path) {
@@ -58,10 +59,11 @@ int main(int argc, char** argv) {
       if (f == 30 * 4) actFeed();
       if (f == 30 * 14) actPlay();
       if (f == 30 * 24) { if (pk >= 3) actCombo(); else actCrab(); }
+      if (f == 30 * 33 && pk == DRAKE) actCrab();  // the dragon's sheep
       if (f == 30 * 40) actPet();
       if (f == 30 * 52) actLights();
       step(1 / 30.f); draw(); frames++;
-      static const int at[] = {2, 6, 10, 16, 20, 27, 32, 41, 50, 58, 66};
+      static const int at[] = {2, 6, 10, 16, 20, 27, 32, 36, 38, 41, 50, 58, 66};
       for (int a : at) if (f == a * 30) {
         char p[256]; snprintf(p, sizeof p, "%s/%s_%s_%02ds.ppm", out.c_str(), pn[pk], hv ? "holo" : "screen", a); savePPM(spr, p);
       }

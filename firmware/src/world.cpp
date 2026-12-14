@@ -50,8 +50,8 @@ static const Txt TXT[NPETS] = {
   {"pellet", "curls up by the rock", "inked! Too many pokes.", "Bubbles! %s wants to pop them."},
   {"chunk of meat", "howls at the moon, then curls up by the den", "growls. Too many pokes!", "Ball! %s is off like a shot."},
   {"cricket", "heads for its burrow and settles down for the night", "flares a black beard and gapes. Too many pokes!", "A fly! %s is tracking it."},
-  {"crumb", "heads down the tunnel to the nest", "rears up, opens its jaws and sprays. Too many pokes!", "A leaf! %s wants to carry it."},
-  {"fish", "heads back to its cave for the night", "hisses and flares its wings. Too many pokes!", "A balloon! %s is lining up a shot."},
+  {"leaf", "heads down the tunnel to the nest", "rears up, opens its jaws and sprays. Too many pokes!", "A flower petal! %s wants to carry it."},
+  {"fish", "flies up to its cave on the cliff for the night", "squeaks and flares its wings. Too many pokes!", "Air show!"},
 };
 
 // ---------- helpers ----------
@@ -89,7 +89,13 @@ void sleepNow() {
 }
 static void wake() { O.mode = M_IDLE; O.timer = 1; }
 
-void actFeed(float x) {
+static void tossFish(float x, float y);
+static void startShow();
+void actFeed(float x, float y) {
+  if (isDrake()) {
+    if (O.mode == M_SLEEP) say("%s is asleep. The fish will wait.", nm()); else if (S->full > 95) say("%s is full and ignores the fish.", nm());
+    tossFish(x, y); return;
+  }
   if (O.mode == M_SLEEP) say("%s is asleep. The food will wait.", nm());
   else if (S->full > 95) say("%s is full and ignores the food.", nm());
   int n = x < 0 ? (wolfLike() ? 1 : 3) : 1;
@@ -106,12 +112,11 @@ void actPlay() {
   if (O.mode == M_SLEEP) { say("%s is asleep. Turn the lights on first.", nm()); return; }
   if (S->energy < 12) { say("%s is too tired to play.", nm()); return; }
   if (isAnt()) {
-    if (O.carry == 3) { say("%s already has a leaf.", nm()); return; }
+    if (O.carry == 4) { say("%s already has a petal.", nm()); return; }
     toys.clear(); Toy* p = toys.add(); p->kind = T_LEAF; p->x = rnd(50, 270); p->y = -10; p->vyr = .7f; p->ph = rnd(0, TAU); p->r = 8;
   } else if (isDrake()) {
-    for (int i = 0; i < toys.n; i++) if (toys[i].kind == T_BALLOON) { say("There is already a balloon up."); return; }
-    static const Col BC[4] = {{240, 80, 80}, {250, 190, 60}, {90, 200, 120}, {200, 110, 240}};
-    Toy* p = toys.add(); if (!p) return; p->kind = T_BALLOON; p->x = rnd(60, 250); p->y = GY - 6; p->vy = -.42f; p->ph = rnd(0, TAU); p->r = 7; p->c = BC[(int)rnd(0, 3.99f)];
+    if (O.mode == M_SHOW || O.mode == M_SWOOP) { say("%s is already in the air.", nm()); return; }
+    startShow(); return;
   } else if (isDragon()) {
     toys.clear(); bool l = rnd(0, 1) < .5f; Toy* p = toys.add();
     p->kind = T_FLY; p->x = l ? -6 : 326; p->y = rnd(60, 120); p->r = 3; p->ph = rnd(0, TAU); p->life = 16;
@@ -146,7 +151,9 @@ static void spawnCrab(bool manual) {
   if (O.mode == M_SLEEP) say("A crab sneaks past while %s sleeps.", nm());
   else say("A crab scuttles in. %s has noticed.", nm());
 }
+static void sendSheep();
 void actCrab() {
+  if (isDrake()) { sendSheep(); return; }  // the dragon's version of the crab: a sheep in the meadow
   if (wolfLike()) { say("Crabs only live in the octopus tank."); return; }
   spawnCrab(true);
 }
@@ -318,8 +325,8 @@ static void stroke(float x, float y) {
 void actPet() { float cx, cy; petCentre(cx, cy); stroke(cx, cy - 10); }
 void tapAt(float x, float y) {
   float cx, cy; petCentre(cx, cy);
-  if (hypotf(x - cx, y - cy) < (isAnt() ? 26 : isDrake() ? 40 : wolfLike() ? 36 : 30)) stroke(x, y);
-  else if (y < 225) actFeed(x);
+  if (hypotf(x - cx, y - cy) < (isAnt() ? 18 : isDrake() ? 30 : wolfLike() ? 36 : 30)) stroke(x, y);
+  else if (y < 225) actFeed(x, y);
 }
 
 // ---------- camouflage spots, found from the reef backdrop ----------
@@ -724,7 +731,7 @@ void step(float dt) {
 
 void setPet(PetKind k) {
   kind = k; S = &pets[k];
-  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1; jar.on = rope.on = pool.on = false; sugar.on = false; lanterns.on = false; nBolts = 0;
+  food.clear(); toys.clear(); hearts.clear(); ink.clear(); sparks.clear(); bubbles.clear(); zs.clear(); nCrabs = 0; huntI = -1; jar.on = rope.on = pool.on = false; sugar.on = false; lanterns.on = false; sheep.on = false; nBolts = 0;
   O = Pet();
   O.y = wolfLike() ? GY - 32 : 110; O.mode = lights ? M_IDLE : M_SLEEP; O.restX = wolfLike() ? 84 : 250;
   hist.n = 0;

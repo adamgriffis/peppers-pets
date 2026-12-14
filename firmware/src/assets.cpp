@@ -11,6 +11,7 @@ EMBED(forest_day)
 EMBED(forest_night)
 EMBED(forest_holo)
 EMBED(wolf_sheet)
+EMBED(drake_sheet)
 
 Assets art;
 
@@ -33,4 +34,5 @@ void loadAssets() {
   art.forestNight = USE(forest_night);
   art.forestHolo = USE(forest_holo);
   art.wolfSheet = USE(wolf_sheet);
+  art.drakeSheet = USE(drake_sheet);
 }

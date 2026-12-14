@@ -14,6 +14,7 @@ Outputs (little-endian RGB565, row by row):
                   forest_holo.bin                     360x240
   firmware/assets/wolf_sheet.bin                      N frames of 88x88, 0x0000 = transparent
   firmware/src/wolf_sheet.h                           frame table for the sheet
+  firmware/assets/drake_sheet.bin                     16 frames of 96x96 (Onyx, 4x4), 0x0000 = transparent
 """
 import base64, io, re, struct, sys
 from pathlib import Path
@@ -100,6 +101,20 @@ def main():
     hdr.append("static const uint8_t WOLF_ROW_LEN[4] = {" + ", ".join(str(len(f)) for f in rows) + "};")
     (ROOT / "firmware" / "src" / "wolf_sheet.h").write_text("\n".join(hdr) + "\n")
     print("firmware/src/wolf_sheet.h  rows:", [len(f) for f in rows])
+
+    # Onyx's sheet: 4x4 frames of 96 px (walk, sit, fly, sleep/breath/startled), kept at full size
+    # because the firmware rotates and zooms it (Gfx::pushRotateZoom).
+    sheet = grab(src, "DRAKE_SHEET").convert("RGBA")
+    fs = sheet.height // 4
+    data = bytearray()
+    for r in range(4):
+        for k in range(4):
+            tile = sheet.crop((k * fs, r * fs, k * fs + fs, r * fs + fs)).tobytes()
+            for i in range(0, len(tile), 4):
+                pr, pg, pb, pa = tile[i:i + 4]
+                data += struct.pack("<H", 0 if pa < 110 else (rgb565(pr, pg, pb) or 0x0821))
+    (OUT / "drake_sheet.bin").write_bytes(data)
+    print(f"firmware/assets/drake_sheet.bin  16 frames of {fs}x{fs}  {len(data)} bytes")
 
 
 if __name__ == "__main__":

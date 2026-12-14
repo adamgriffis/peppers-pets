@@ -1,17 +1,20 @@
 // ---------- ant farm and ant ----------
 // Included by draw.cpp. Ported from drawAntFarm() and drawAnt() in emulator/index.html.
 extern bool antBedded();
-static float SOILD[110][3], STONES[9][3];
-static const float SPROUT[7][2] = {{14, 1}, {28, .8f}, {128, 1.1f}, {140, .7f}, {184, .9f}, {300, 1.2f}, {310, .8f}};
+static float SOILD[160][3], STONES[12][3];
+static const float SPROUT[6][2] = {{14, 1}, {28, .8f}, {176, .9f}, {188, 1.1f}, {270, .7f}, {314, 1}};
+static float FUNG[14][3];
+static const float BROOD[4][2] = {{44, 170}, {52, 172}, {60, 171}, {68, 170}};
 static bool antReady = false;
 static void antInit() {
   for (auto& s : SOILD) { s[0] = rnd(0, W); s[1] = rnd(AY + 5, H); s[2] = rnd(0, 1); }
   for (auto& s : STONES) { s[0] = rnd(0, W); s[1] = rnd(AY + 16, H - 4); s[2] = rnd(2, 4.5f); }
+  for (int i = 0; i < 14; i++) { FUNG[i][0] = 166 + cosf(i * 2.4f) * (10 + i * 2.2f); FUNG[i][1] = 207 - fabsf(sinf(i * 1.7f)) * (4 + i * .9f); FUNG[i][2] = 4 + ((i * 7) % 4); }
   antReady = true;
 }
 // tunnel centre line: the ant walks on the floor (the path), so the tunnel sits a little above it
 static Poly tunnelPoly(const P2* P, int n, float w) {
-  Pt C[4]; float ws[4]; float o = w / 2 - 2;
+  Pt C[5]; float ws[5]; const float o = 4;
   for (int i = 0; i < n; i++) {
     ws[i] = i ? w : w - 6;
     if (!i) { float a = atan2f(P[1].y - P[0].y, P[1].x - P[0].x); C[0] = {P[0].x + cosf(a) * 12, P[0].y + sinf(a) * 12}; continue; }
@@ -22,61 +25,69 @@ static Poly tunnelPoly(const P2* P, int n, float w) {
   return stroke(C, ws, n);
 }
 static void plineP2(const P2* P, int from, int n, uint16_t c) { for (int i = from + 1; i < n; i++) g.drawLine(P[i - 1].x, P[i - 1].y, P[i].x, P[i].y, c); }
+static void drawLeaf(float x, float y, float a, float s, const Col* petal = nullptr);
+// ant farm: a deep soil cross-section between two panes of glass, with a mound over the main
+// entrance, a fungus garden, the nest chamber, a brood chamber with larvae, a refuse chamber and
+// linking galleries. In the cube the soil is black and the tunnels glow.
 static void drawAntFarm() {
   if (!antReady) antInit();
-  struct Tn { const P2* P; int n; float w; } tunnels[3] = {{TUN_BED, 4, 26}, {TUN_STORE, 4, 26}, {TUN_SIDE, 3, 18}};
-  static const float CH[2][4] = {{284, 198, 32, 15}, {42, 197, 34, 15}};
+  struct Tn { const P2* P; int n; float w; } tunnels[7] = {{TUN_BED, 5, 18}, {TUN_STORE, 5, 18}};
+  for (int i = 0; i < 5; i++) tunnels[2 + i] = {TUN_DECOR[i].p, TUN_DECOR[i].n, TUN_DECOR[i].w * .75f};
+  uint16_t tc = holo ? rgb(52, 30, 14) : rgb(96, 66, 40), fl = holo ? rgb(200, 128, 60) : rgb(124, 88, 54);
+  static const P2 MOUND[8] = {{86, AY + 1}, {100, AY - 8}, {114, AY - 14}, {124, AY - 10}, {132, AY - 10}, {144, AY - 14}, {160, AY - 6}, {172, AY + 1}};
   if (!holo) {
-    for (int i = 0; i < 8; i++) g.fillRect(0, i * 19, W, 19, rgbf(mix({150, 178, 172}, {208, 214, 196}, i / 7.f)));
-    g.fillPolygon(poly({{40, 0}, {62, 0}, {22, AY}, {0, AY}}), rgb(196, 214, 208)); g.fillPolygon(poly({{78, 0}, {86, 0}, {46, AY}, {38, AY}}), rgb(190, 208, 200));  // glints on the glass
+    for (int i = 0; i < 6; i++) g.fillRect(0, i * 19, W, 19, rgbf(mix({150, 178, 172}, {208, 214, 196}, i / 5.f)));
+    g.fillPolygon(poly({{40, 0}, {62, 0}, {30, AY}, {8, AY}}), rgb(196, 214, 208)); g.fillPolygon(poly({{78, 0}, {86, 0}, {54, AY}, {46, AY}}), rgb(190, 208, 200));  // glints on the glass
     g.fillRect(0, AY, W, H - AY, rgb(178, 134, 86));
-    { Poly q; q.add(0, AY + 40); for (int i = 0; i < 9; i++) q.add(i * 40, AY + 36 + 5 * sinf(i * 1.3f)); q.add(W, AY + 38); q.add(W, AY + 60); q.add(0, AY + 62); g.fillPolygon(q, rgb(164, 120, 76)); }
-    { Poly q; q.add(0, H); q.add(0, AY + 76); for (int i = 0; i < 9; i++) q.add(i * 40, AY + 74 + 4 * sinf(i * .9f + 1)); q.add(W, AY + 76); q.add(W, H); g.fillPolygon(q, rgb(150, 108, 68)); }
+    { Poly q; q.add(0, AY + 44); for (int i = 0; i < 9; i++) q.add(i * 40, AY + 40 + 5 * sinf(i * 1.3f)); q.add(W, AY + 42); q.add(W, AY + 66); q.add(0, AY + 68); g.fillPolygon(q, rgb(164, 120, 76)); }
+    { Poly q; q.add(0, H); q.add(0, AY + 98); for (int i = 0; i < 9; i++) q.add(i * 40, AY + 96 + 4 * sinf(i * .9f + 1)); q.add(W, AY + 98); q.add(W, H); g.fillPolygon(q, rgb(150, 108, 68)); }
     for (auto& s : SOILD) g.drawPixel(s[0], s[1], s[2] < .5f ? rgb(126, 90, 56) : rgb(214, 178, 128));
     for (auto& s : STONES) { g.fillEllipse(s[0], s[1], s[2], s[2] * .7f, rgb(150, 140, 128)); g.drawPixel(s[0] - s[2] * .3f, s[1] - s[2] * .3f, rgb(206, 198, 186)); }
-    for (auto& T : tunnels) g.fillPolygon(tunnelPoly(T.P, T.n, T.w), rgb(96, 66, 40));
-    for (auto& c : CH) g.fillEllipse(c[0], c[1], c[2], c[3], rgb(96, 66, 40));
-    for (auto& T : tunnels) plineP2(T.P, 1, T.n, rgb(124, 88, 54));
-    for (auto& c : CH) g.drawLine(c[0] - c[2] + 6, c[1] + 12, c[0] + c[2] - 6, c[1] + 12, rgb(124, 88, 54));
-    g.fillRect(0, AY - 1, W, 2, rgb(150, 108, 66));
-    g.fillEllipse(TUN_BED[0].x, AY, 12, 3, rgb(110, 76, 46)); g.fillEllipse(TUN_STORE[0].x, AY, 12, 3, rgb(110, 76, 46));
-  } else {
-    for (auto& T : tunnels) g.fillPolygon(tunnelPoly(T.P, T.n, T.w), rgb(52, 30, 14));
-    for (auto& c : CH) g.fillEllipse(c[0], c[1], c[2], c[3], rgb(52, 30, 14));
-    for (auto& T : tunnels) plineP2(T.P, 1, T.n, rgb(200, 128, 60));
-    for (auto& c : CH) g.drawLine(c[0] - c[2] + 6, c[1] + 12, c[0] + c[2] - 6, c[1] + 12, rgb(200, 128, 60));
-    g.drawLine(0, AY, W, AY, rgb(230, 160, 80));
-    for (auto& s : STONES) g.drawCircle(s[0], s[1], s[2] * .7f, rgb(90, 70, 60));
-  }
-  // the food store: crumbs and seeds piled on the chamber floor
-  for (int i = 0; i < antStore; i++) { float x = 14 + (i % 5) * 6 + (i / 5) * 3, y = 207 - (i / 5) * 4; g.fillRect(x, y, 4, 3, i % 3 ? rgb(244, 236, 214) : rgb(196, 150, 84)); }
-  // sprouts on the surface
+    { Poly q; for (auto& m : MOUND) q.add(m.x, m.y); g.fillPolygon(q, rgb(170, 124, 78)); }  // the mound of excavated soil over the main entrance
+    for (int i = 0; i < 14; i++) g.drawPixel(96 + i * 5, AY - 3 - ((i * 7) % 9), rgb(206, 170, 120));
+  } else plineP2(MOUND, 0, 8, rgb(200, 140, 70));
+  for (auto& T : tunnels) g.fillPolygon(tunnelPoly(T.P, T.n, T.w), tc);
+  for (auto& c : CHAMBERS) g.fillEllipse(c[0], c[1], c[2], c[3], tc);
+  for (auto& T : tunnels) plineP2(T.P, 1, T.n, fl);
+  for (auto& c : CHAMBERS) g.drawLine(c[0] - c[2] + 6, c[1] + c[3] - 3, c[0] + c[2] - 6, c[1] + c[3] - 3, fl);
+  if (!holo) { g.fillRect(0, AY - 1, W, 2, rgb(150, 108, 66)); g.fillEllipse(TUN_BED[0].x, AY, 12, 3, rgb(110, 76, 46)); g.fillEllipse(TUN_STORE[0].x, AY, 12, 3, rgb(110, 76, 46)); }
+  else { g.drawLine(0, AY, W, AY, rgb(230, 160, 80)); for (auto& s : STONES) g.drawCircle(s[0], s[1], s[2] * .7f, rgb(90, 70, 60)); }
+  // the fungus garden: a spongy pale mass flecked with leaf bits, bigger the more leaves it has been fed
+  for (int i = 0; i < antStore; i++) { g.fillCircle(FUNG[i][0], FUNG[i][1], FUNG[i][2], rgb(222, 214, 188)); g.drawPixel(FUNG[i][0] - 1, FUNG[i][1] - 1, rgb(246, 242, 228)); }
+  for (int i = 0; i < antStore; i++) { g.drawPixel(FUNG[i][0] + 2, FUNG[i][1] + 1, rgb(120, 170, 80)); if (i % 2) g.drawPixel(FUNG[i][0] - 2, FUNG[i][1] + 2, rgb(160, 150, 120)); }
+  // larvae in the brood chamber, and a little refuse heap
+  for (auto& b : BROOD) { g.fillEllipse(b[0], b[1], 3.5f, 2.4f, rgb(244, 240, 226)); g.drawPixel(b[0] - 1, b[1] - 1, rgb(255, 255, 250)); }
+  for (int i = 0; i < 5; i++) g.fillRect(36 + i * 4, 226 - (i % 2) * 2, 3, 2, rgb(120, 100, 70));
+  // the plant the ant harvests, and sprouts
+  { float x = PLANT_X, h = PLANT_H, sw = sinf(t * 1.1f) * 1.5f; g.drawLine(x, AY, x + sw, AY - h, rgb(90, 140, 60)); g.drawLine(x + 1, AY, x + 1 + sw, AY - h, rgb(90, 140, 60));
+    for (int j = 0; j < 5; j++) { float y = AY - 10 - j * 8, s = j % 2 ? 1 : -1; drawLeaf(x + sw * (j / 5.f) + s * 9, y, s * .5f + (s < 0 ? PI : 0), .75f); } }
   for (auto& sp : SPROUT) for (int j = 0; j < 3; j++) {
     float x = sp[0], a = -PI / 2 + (j - 1) * .35f + sinf(t * 1.1f + x + j) * .06f, l = (9 + j * 3) * sp[1];
     g.drawLine(x, AY, x + cosf(a) * l, AY + sinf(a) * l, j % 2 ? rgb(90, 170, 70) : rgb(130, 200, 90));
   }
   if (!holo) { g.fillRect(0, 0, 3, H, rgb(70, 140, 80)); g.fillRect(W - 3, 0, 3, H, rgb(70, 140, 80)); }  // the green plastic frame
 }
-static void drawCrumb(const Food& p) { g.fillRect(p.x - 2, p.y - 2, 4, 3, rgb(246, 238, 216)); g.drawPixel(p.x - 1, p.y - 2, rgb(255, 255, 255)); }
-static void drawLeaf(float x, float y, float a, float s) {  // a leaf, centre x,y, pointing along angle a
+static void drawCrumb(const Food& p) { drawLeaf(p.x, p.y - 2, .15f + sinf(p.ph) * .3f, .6f); }  // a leaf on the ground (Feed)
+static void drawLeaf(float x, float y, float a, float s, const Col* petal) {  // a leaf (or a petal), centre x,y, pointing along angle a
   float c = cosf(a), sn = sinf(a);
   auto L = [&](float u, float v) { return Pt{x + (u * c - v * sn) * s, y + (u * sn + v * c) * s}; };
   Pt pts[8] = {L(-12, 0), L(-7, -5), L(0, -6.5f), L(8, -4.5f), L(13, 0), L(8, 4), L(0, 5.5f), L(-7, 4.5f)};
-  g.fillPolygon(toPoly(pts, 8), rgb(86, 170, 66));
-  Pt m0 = L(-14, 0), m1 = L(12, 0); g.drawLine(m0.x, m0.y, m1.x, m1.y, rgb(168, 222, 120));
-  for (float u : {-6.f, 0.f, 6.f}) { Pt a0 = L(u, 0), a1 = L(u + 4, -3.5f), b1 = L(u + 4, 3.5f); g.drawLine(a0.x, a0.y, a1.x, a1.y, rgb(130, 200, 96)); g.drawLine(a0.x, a0.y, b1.x, b1.y, rgb(130, 200, 96)); }
+  g.fillPolygon(toPoly(pts, 8), petal ? rgbf(*petal) : rgb(86, 170, 66));
+  Pt m0 = L(-14, 0), m1 = L(12, 0); g.drawLine(m0.x, m0.y, m1.x, m1.y, petal ? rgb(255, 220, 236) : rgb(168, 222, 120));
+  if (!petal) for (float u : {-6.f, 0.f, 6.f}) { Pt a0 = L(u, 0), a1 = L(u + 4, -3.5f), b1 = L(u + 4, 3.5f); g.drawLine(a0.x, a0.y, a1.x, a1.y, rgb(130, 200, 96)); g.drawLine(a0.x, a0.y, b1.x, b1.y, rgb(130, 200, 96)); }
 }
-static void drawSugar() {
+static const Col PETAL{255, 150, 200};
+static void drawSugar() {  // the sprig: a twig with its remaining leaves
   const SugarT& C = sugar; if (!C.on) return;
-  float hs = 6 + max(0, C.n) * 3, k = C.ph == 2 ? max(0.f, 1 - C.k) : 1; if (k <= 0) return;
-  g.fillRect(C.x - hs, C.y - hs * 2, hs * 2, hs * 2, rgbf({246, 244, 236}, k)); g.fillRect(C.x - hs, C.y - hs * 2, hs * 2, 2, rgbf({255, 255, 255}, k)); g.fillRect(C.x + hs - 3, C.y - hs * 2, 3, hs * 2, rgbf({214, 212, 206}, k));
-  for (int i = 0; i < 5; i++) g.drawPixel(C.x - hs + 3 + i * hs * .4f, C.y - hs * 1.2f + (i % 2) * hs * .5f, rgbf({200, 198, 190}, k));
+  float k = C.ph == 2 ? max(0.f, 1 - C.k) : 1; if (k <= 0) return;
+  g.drawLine(C.x - 22, C.y - 2, C.x + 22, C.y - 6, rgb(110, 80, 50)); g.drawLine(C.x - 22, C.y - 1, C.x + 22, C.y - 5, rgb(110, 80, 50));
+  for (int i = 0; i < max(0, C.n); i++) drawLeaf(C.x - 14 + i * 14, C.y - 12 - (i % 2) * 3, -1.2f + i * .9f, .9f);
 }
 static const Pt AGAS[8] = {{-12, -11}, {-16, -14.5f}, {-23, -14.5f}, {-28.5f, -11}, {-29.5f, -6.5f}, {-25.5f, -3.5f}, {-18.5f, -3.5f}, {-13, -6.5f}};
 static const Pt AMES[9] = {{-8, -10}, {-6, -13}, {-2, -15}, {3, -14.5f}, {6, -13}, {7, -10.5f}, {4, -8.5f}, {-3, -8}, {-7, -8.5f}};
 static const Pt AHEAD[8] = {{8, -12}, {10, -16}, {15, -17.5f}, {20, -16}, {22.5f, -12}, {21, -8.5f}, {16, -7.5f}, {11, -8.5f}};
 static void drawAnt() {
-  const float K = 1.15f;
+  const float K = ASC;
   bool sl = antBedded(), st = O.mode == M_STARTLED && !O.ug, gr = O.mode == M_GROOM;
   float ca = cosf(O.ang), sa = sinf(O.ang), ad = O.ad, x0 = O.ax, y0 = O.ay;
   float q = O.rear * .38f, cq = cosf(q), sq = sinf(q), sink = sl ? 3 : 0; const float PVx = -17, PVy = -5;
@@ -116,7 +127,7 @@ static void drawAnt() {
   for (float u : {-17.f, -22.5f}) { Pt a = B(u, -14.4f), b = B(u - 1.5f, -3.8f); g.drawLine(a.x, a.y, b.x, b.y, rgb(158, 58, 36)); }  // bands on the gaster
   { Pt h = B(-21, -12.3f); g.fillEllipse(h.x, h.y, 3 * K, 1.2f * K, rgb(178, 84, 58)); Pt h2 = B(0, -13.6f); g.drawLine(h2.x - 3, h2.y, h2.x + 3, h2.y, hi); }
   // mandibles: they open wide when the ant is cross
-  float mo = st ? .5f : O.carry ? .12f : .05f * max(0.f, sinf(t * 3));
+  float mo = st ? .5f : O.chew || O.nib > 0 ? .25f * fabsf(sinf(t * 12)) : O.carry ? .12f : .05f * max(0.f, sinf(t * 3));
   for (int k = 0; k < 2; k++) {
     float dy = k ? 0 : -.6f, s = k ? 1 : -1, cm = cosf(s * mo), sm = sinf(s * mo);
     auto r = [&](float x, float y) { float u = x - 21, v = y - 10.5f; return B(21 + u * cm - v * sm, -10.5f + u * sm + v * cm); };
@@ -128,7 +139,8 @@ static void drawAnt() {
   for (int i = 0; i < 3; i++) { Poly L = leg(i, 1); group(&L, &LC, 1, oc); }
   Poly na = antenna(1, tip); g.fillPolygon(na, AC); g.fillCircle(tip.x, tip.y, 1.4f * K, AC);
   Pt mth = B(27, -7.5f), ctr = B(0, -11); O.cx = ctr.x; O.cy = ctr.y;
-  if (O.carry == 1) g.fillRect(mth.x - 2, mth.y - 2, 5, 4, rgb(246, 238, 216));
-  else if (O.carry == 2) g.fillRect(mth.x - 2.5f, mth.y - 2.5f, 5, 5, rgb(255, 255, 250));
-  else if (O.carry == 3) { Pt lp = B(17, -38), s2 = B(24, -9); g.drawLine(s2.x, s2.y, lp.x, lp.y + 5, rgb(96, 150, 60)); drawLeaf(lp.x, lp.y, O.ang - .2f * ad + sinf(t * 3) * .08f, 1.7f); }
+  (void)mth;
+  // leafcutters carry their piece of leaf upright over the head, gripped in the jaws
+  if (O.carry >= 1 && O.carry <= 3) { Pt lp = B(14, -30), s2 = B(24, -9); g.drawLine(s2.x, s2.y, lp.x, lp.y + 6, rgb(96, 150, 60)); drawLeaf(lp.x, lp.y, O.ang - ad * 1.1f + sinf(t * 3) * .06f, 1.05f); }
+  else if (O.carry == 4) { Pt lp = B(17, -36), s2 = B(24, -9); g.drawLine(s2.x, s2.y, lp.x, lp.y + 5, rgb(230, 120, 170)); drawLeaf(lp.x, lp.y, O.ang - .2f * ad + sinf(t * 3) * .08f, 1.4f, &PETAL); }
 }

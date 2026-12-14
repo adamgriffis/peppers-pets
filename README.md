@@ -9,8 +9,8 @@ There are five pets:
 - **Pip**, an octopus on a reef. Pip swims by jet, hunts crabs, hides by changing colour, and inks if you poke too much.
 - **Ash**, a wolf pup in a forest. Ash chases a ball, howls, and sleeps in the den.
 - **Spike**, a bearded dragon in a desert. Spike basks on a rock, bobs, waves, and catches crickets and flies.
-- **Atom**, an ant in an ant farm. Atom carries crumbs down a tunnel to the food store, parades with a leaf, and sleeps in the nest chamber.
-- **Onyx**, a black dragon in a sea cove. Onyx flies loops, shoots blue plasma bolts at balloons, and sleeps in a cave under one wing.
+- **Atom**, a leafcutter ant in a big ant farm. Atom cuts pieces of leaf, carries them down to the fungus garden and eats the fungus. It parades with a flower petal and sleeps in the nest chamber.
+- **Onyx**, a baby dragon in a fjord, with a longhouse on one side and a cliff on the other. Onyx catches tossed fish, swoops on sheep (the crab button), puts on an air show and sleeps in a cave on the cliff.
 
 This repository has two parts:
 
