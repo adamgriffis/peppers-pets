@@ -642,7 +642,7 @@ static void drawWeatherBack() {
     Col cc = w == WX_STORM ? Col{78, 82, 100} : w == WX_CLOUDY || w == WX_SNOW ? Col{205, 210, 222} : Col{140, 146, 162};
     for (int i = 0; i < 6; i++) {  // slow clouds along the top
       float x = fmodf(i * 71 + t * (2 + i * .7f), W + 140) - 70, y = 16 + (i % 3) * 11;
-      for (int k = -3; k <= 3; k++) g.fillCircleA(x + k * 13, y - (3 - abs(k)) * 4, 18 - abs(k) * 3, rgbf(cc), holo ? .45f : .7f);
+      for (int k = -3; k <= 3; k++) g.fillCircleA(x + k * 13, y - (3 - abs(k)) * 4, 18 - abs(k) * 3, rgbf(cc, lights ? 1 : .45f), holo ? .45f : .7f);
     }
   }
   if (w == WX_FOG) for (int i = 0; i < 6; i++) g.fillRectA(0, 60 + i * 30, W, 30, rgb(205, 210, 220), (holo ? .1f : .2f) + i * .06f);
