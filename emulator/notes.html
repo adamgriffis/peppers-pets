@@ -42,10 +42,11 @@ a{color:var(--cy)}
 
 <div class="card" id="passCard">
  <label for="pass">Passcode</label>
- <input id="pass" type="password" autocomplete="current-password">
- <p style="margin:8px 0 0;font-size:.85rem">This browser remembers it after your first note.</p>
+ <div class="row" style="margin-top:0"><input id="pass" type="password" autocomplete="current-password"><button id="unlock">Unlock</button></div>
+ <div id="passMsg" style="min-height:1.4em;margin-top:8px;font-size:.9rem;color:var(--mu)">This browser remembers it after you unlock.</div>
 </div>
 
+<div id="app" hidden>
 <div class="card">
  <label>Send to</label>
  <div class="chips" id="to" style="margin:0 0 14px"><button class="chip on" data-to="all">Every tank</button></div>
@@ -71,13 +72,14 @@ a{color:var(--cy)}
  <label>Recent notes</label>
  <ul id="list"><li><span>Enter the passcode to see past notes.</span></li></ul>
 </div>
-<p style="font-size:.85rem">Hearts: type &lt;3 or a heart emoji. Letters outside plain English (and other emoji) are left out, because the tank's font cannot draw them. <a href="/">Back to the emulator</a></p>
+<p style="font-size:.85rem">Hearts: type &lt;3 or a heart emoji. Letters outside plain English (and other emoji) are left out, because the tank's font cannot draw them. <a href="/">Back to the emulator</a> · <a href="#" id="lock">Lock this browser</a></p>
+</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='peppers.notes.pass';
 let pass=localStorage.getItem(KEY)||'';
-if(pass){$('pass').value=pass;$('passCard').style.display='none'}
+
 const count=()=>{$('count').textContent=$('text').value.length+' / 60'};
 $('text').addEventListener('input',count);
 let to='all';
@@ -95,13 +97,20 @@ async function load(){
  if(!pass)return;
  try{
   const r=await fetch('/api/notes?after=0&passcode='+encodeURIComponent(pass),{cache:'no-store'});
-  if(r.status===401){localStorage.removeItem(KEY);pass='';$('passCard').style.display='';status('That passcode is wrong.','err');return}
-  const d=await r.json();tankChips(d.tanks||[]);alarmRows(d.tanks||[],d.alarms||{});const ul=$('list');ul.innerHTML='';
+  if(r.status===401){localStorage.removeItem(KEY);pass='';showLock('That passcode is wrong.');return}
+  if(!r.ok){showLock('The server did not answer. Try again in a minute.');return}
+  const d=await r.json();localStorage.setItem(KEY,pass);$('passCard').hidden=true;$('app').hidden=false;tankChips(d.tanks||[]);alarmRows(d.tanks||[],d.alarms||{});const ul=$('list');ul.innerHTML='';
   const notes=(d.notes||[]).slice().reverse();
   if(!notes.length){ul.innerHTML='<li><span>No notes yet.</span></li>';return}
   for(const n of notes){const li=document.createElement('li');const s=document.createElement('span');s.textContent=n.text;const t=document.createElement('time');t.textContent=(n.to&&n.to!=='all'?'to '+n.to+', ':'')+when(n.at);li.append(s,t);ul.append(li)}
- }catch(e){}
+ }catch(e){showLock('Could not reach the server. Check your connection.')}
 }
+// Nothing but the passcode box shows until the server accepts the passcode.
+function showLock(msg){$('app').hidden=true;$('passCard').hidden=false;$('passMsg').textContent=msg;$('passMsg').className=msg.startsWith('This')?'':'err'}
+function unlock(){pass=$('pass').value.trim();if(!pass){showLock('Enter the passcode.');return}$('passMsg').textContent='Checking...';$('passMsg').className='';load()}
+$('unlock').addEventListener('click',unlock);
+$('pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});
+$('lock').addEventListener('click',e=>{e.preventDefault();localStorage.removeItem(KEY);pass='';$('pass').value='';showLock('Locked. Enter the passcode to use this page.')});
 const DAYS=['S','M','T','W','T','F','S'],DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function alarmRows(names,alarms){
  const box=$('alarms');box.innerHTML='';
@@ -127,19 +136,19 @@ function alarmRows(names,alarms){
  }
 }
 $('send').addEventListener('click',async()=>{
- const p=$('pass').value.trim(),text=$('text').value.trim();
- if(!p){status('Enter the passcode first.','err');$('passCard').style.display='';$('pass').focus();return}
+ const p=pass,text=$('text').value.trim();
+ if(!p){showLock('Enter the passcode.');return}
  if(!text){status('Write a note first.','err');return}
  $('send').disabled=true;status('Sending...');
  try{
   const r=await fetch('/api/notes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({passcode:p,text,to})});
   const d=await r.json().catch(()=>({}));
-  if(r.ok){pass=p;localStorage.setItem(KEY,p);$('passCard').style.display='none';$('text').value='';count();status(to==='all'?'Sent. It will pop up on every tank soon.':'Sent. It will pop up on '+to+"'s tank soon.",'ok');load()}
+  if(r.status===401){localStorage.removeItem(KEY);pass='';showLock('That passcode is wrong.')}
+  else if(r.ok){$('text').value='';count();status(to==='all'?'Sent. It will pop up on every tank soon.':'Sent. It will pop up on '+to+"'s tank soon.",'ok');load()}
   else status(d.error||'Could not send the note.','err');
  }catch(e){status('Could not reach the server. Check your connection.','err')}
  $('send').disabled=false;
 });
-$('pass').addEventListener('change',()=>{pass=$('pass').value.trim();if(pass)localStorage.setItem(KEY,pass);load()});
 load();
 </script>
 </body></html>
