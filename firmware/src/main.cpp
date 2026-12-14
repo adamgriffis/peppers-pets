@@ -9,6 +9,7 @@
 #include "assets.h"
 #include "world.h"
 #include "audio.h"
+#include "net.h"
 
 // The scenes build 1.3 KB Poly objects on the stack; the default 8 KB loop stack
 // overflowed in the desert scene. 32 KB leaves plenty of headroom.
@@ -19,6 +20,7 @@ static LGFX* lcd = nullptr;
 static LGFX_Sprite* frame = nullptr;
 static bool mirror = DEFAULT_MIRROR, invertPanel = LCD_INVERT_DEFAULT;
 static uint32_t lastSave = 0;
+static uint32_t savedAt = 0;  // UTC time of the last save, to work out how long the tank was off
 static int bootReason = 0, bootRtcReason = 0;
 // Double-tap RST to change pets. The RST button reports the same reset reason as plugging in
 // power, and it clears all RAM (RTC memory too, tested on the board), so one press cannot be told
@@ -41,6 +43,7 @@ static void save() {
   prefs.putBool("sound", soundOn);
   prefs.putFloat("volume", volume);
   prefs.putBytes("stats", pets, sizeof pets);
+  if (netNow()) prefs.putULong("savedAt", (uint32_t)netNow());
   prefs.end();
   lastSave = millis();
 }
@@ -57,6 +60,7 @@ static void load() {
     soundOn = prefs.getBool("sound", true);
     volume = prefs.getFloat("volume", 1);
     if (prefs.getBytesLength("stats") == sizeof pets) prefs.getBytes("stats", pets, sizeof pets);
+    savedAt = prefs.getULong("savedAt", 0);
   } else kind = (PetKind)DEFAULT_PET;
   prefs.end();
 }
@@ -84,6 +88,18 @@ static void applyRotation() { LcdLock l; lcd->setRotation(LCD_ROTATION + (mirror
 static void nextPet() { setPet((PetKind)((kind + 1) % 3)); save(); }
 static void toggleMirror() { mirror = !mirror; applyRotation(); Serial.printf("Mirror %s\n", mirror ? "on" : "off"); save(); }
 
+// ---------- alarm clock (set on the notes page) ----------
+#define ALARM_MAX_MS (3 * 60 * 1000UL)  // it gives up after 3 minutes
+static bool ringing = false; static uint32_t ringSince = 0, nextRing = 0;
+static void startAlarm() { ringing = true; ringSince = millis(); nextRing = millis() + (isWolf() ? 4000 : 2500); alarmRing(true); Serial.println("Alarm!"); }
+static void stopAlarm(bool byHand) { ringing = false; if (byHand) alarmStop(); Serial.println("Alarm stopped"); }
+static void alarmLoop() {
+  if (!ringing) return;
+  uint32_t ms = millis();
+  if (ms - ringSince > ALARM_MAX_MS) { stopAlarm(false); return; }
+  if ((int32_t)(ms - nextRing) >= 0) { alarmRing(false); nextRing = ms + (isWolf() ? 4000 : 2500); }
+}
+
 // ---------- buttons ----------
 struct Button {
   uint8_t pin; void (*shortPress)(); void (*longPress)();
@@ -102,6 +118,7 @@ static void pollButtons() {
     bool d = digitalRead(b.pin) == LOW;
     if (d != b.down && now - b.change > 30) {  // 30 ms debounce
       b.change = now; b.down = d;
+      if (d && ringing) { stopAlarm(true); b.since = now; b.longDone = true; continue; }  // any button stops the alarm, and does nothing else
       if (d) { b.since = now; b.longDone = false; }
       else if (!b.longDone) { Serial.printf("Button GPIO %d short press\n", b.pin); b.shortPress(); }
     }
@@ -121,7 +138,9 @@ static void help() {
   Serial.println(F("Commands: f feed, p play, t pet, l lights, c crab, j surprise, n next pet,\n"
                    "  m mirror, v hologram/screen art, i invert colours, h meters, k captions,\n"
                    "  s pet time 1x/10x/60x, r reset pet, a sound on/off, b test crunch,\n"
-                   "  w test howl, + / - volume, R last reset reason, ? this help"));
+                   "  w test howl, + / - volume, R last reset reason, T clock and weather,\n"
+                   "  x test weather (steps through each kind, then back to live), A test alarm (again to stop),\n"
+                   "  W forget WiFi, ? this help"));
 }
 static void pollSerial() {
   while (Serial.available()) {
@@ -147,9 +166,48 @@ static void pollSerial() {
       case '+': volume = min(4.f, volume * 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
       case '-': volume = max(.05f, volume / 1.25f); Serial.printf("Volume %.2f\n", volume); save(); break;
       case 'R': Serial.printf("Last reset reason %d (rtc %d), quick flag %d\n", bootReason, bootRtcReason, quickFlag); break;
+      case 'x': weatherCycleTest(); Serial.printf("Weather: %s%s\n", WX_NAMES[weatherNow()], weatherTest() < 0 ? " (live)" : " (test)"); break;
+      case 'W': netForget(); break;
+      case 'A': if (ringing) stopAlarm(true); else startAlarm(); break;
+      case 'T': {
+        struct tm lt; if (netClock(lt)) Serial.printf("%02d:%02d, ", lt.tm_hour, lt.tm_min); else Serial.print("Clock not set, ");
+        Serial.printf("WiFi %s, weather %s %.1f C, tank '%s', note '%s'\n", netOnline() ? "on" : netSetupOpen() ? "setup hotspot open" : "off",
+                      weatherKnown() ? WX_NAMES[weatherNow()] : "unknown", weatherTempC(), tankName(), builtInNote());
+        break;
+      }
       case '?': help(); break;
       default: break;
     }
+  }
+}
+
+// ---------- clock, weather and love notes, checked once a second ----------
+static void netTick() {
+  static uint32_t lastTick = 0, setupHintAt = 0; static int lastWant = -1, lastWx = -1; static bool awayDone = false;
+  uint32_t ms = millis();
+  if (ms - lastTick < 1000) return;
+  lastTick = ms;
+  struct tm lt;
+  if (netClock(lt)) {
+    if (!awayDone) {  // the first time the clock is known: catch up on the time the tank was off
+      awayDone = true;
+      if (savedAt > 1700000000 && netNow() > (time_t)savedAt) applyAway((netNow() - savedAt) / 60.f);
+      save();
+    }
+    int mins = lt.tm_hour * 60 + lt.tm_min;
+    int want = LIGHTS_ON_MIN < LIGHTS_OFF_MIN ? (mins >= LIGHTS_ON_MIN && mins < LIGHTS_OFF_MIN) : (mins >= LIGHTS_ON_MIN || mins < LIGHTS_OFF_MIN);
+    if (want != lastWant) { lastWant = want; clockLights(want); }  // only at the scheduled change, so a hand switch holds until then
+    static int firedDay = -1;
+    AlarmSet al = alarmSetting();
+    if (al.on && (al.days >> lt.tm_wday & 1) && mins == al.minute && lt.tm_yday != firedDay) { firedDay = lt.tm_yday; startAlarm(); }
+  }
+  int w = weatherKnown() ? weatherNow() : -1;
+  if (w != lastWx && (w < 0 || msgT <= 0)) { if (w >= 0) sayWeather(w); lastWx = w; }  // wait for a free caption
+  char text[64];
+  if (msgT <= 1.5f && netTakeNote(text, sizeof text)) showNote(text);
+  if (netSetupOpen() && ms - setupHintAt > 45000 && msgT <= 0) {
+    setupHintAt = ms;
+    snprintf(caption, sizeof caption, "Set up WiFi: join %s on a phone", WIFI_SETUP_NAME); captionHearts = false; msgT = 8;
   }
 }
 
@@ -205,6 +263,7 @@ void setup() {
   } else Serial.println("No PSRAM for the send buffer: pushing on the main loop");
   loadAssets();
   worldInit();
+  netInit();
   if (rstPressed) save();
   help();
   Serial.printf("Free heap %u, free PSRAM %u\n", ESP.getFreeHeap(), ESP.getFreePsram());
@@ -215,6 +274,9 @@ void loop() {
   if (quickPending && millis() > DOUBLE_RST_MS) { quickPending = false; prefs.begin("pets", false); prefs.putBool("quick", false); prefs.end(); }
   pollButtons();
   pollSerial();
+  netLoop();
+  netTick();
+  alarmLoop();
 #if TOUCH_ENABLED
   // Count a tap only after the touch has held for 40 ms and keep 300 ms between taps,
   // so single-sample glitches from the touch controller do not drop food.

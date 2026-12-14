@@ -38,6 +38,7 @@
 #define AUDIO_CODEC_VOLUME 0xBF  // ES8311 DAC volume, 0xBF = 0 dB, 0.5 dB per step
 #define AUDIO_CRUNCH_GAIN  0.6f  // software level of the crunch clip
 #define AUDIO_HOWL_GAIN    0.25f  // the howl synth's level (the emulator's 0.16 x this)
+#define AUDIO_ALARM_GAIN   0.35f  // the alarm beeps
 
 // ---- Buttons: 12 mm tactile switches from the GPIO to GND (internal pull-ups) ----
 #define PIN_BTN_FEED 2    // expansion connector
@@ -59,3 +60,25 @@
 #define PET_NAME_DRAGON  "Spike"
 
 #define TARGET_FPS 30
+
+// ---- WiFi, clock, weather and love notes (see net.cpp) ----
+// With no WiFi saved, the tank opens this hotspot. Join it from a phone to pick the home WiFi,
+// name the tank (as on the notes page) and enter the love note passcode.
+#define WIFI_SETUP_NAME "PeppersPets-Setup"
+// The lights follow the clock: off at bedtime, on in the morning (minutes after midnight, local time).
+// The Pet button (hold) still switches them by hand until the next scheduled change.
+#define LIGHTS_ON_MIN  (7 * 60)        // 7:00 AM
+#define LIGHTS_OFF_MIN (20 * 60 + 30)  // 8:30 PM
+// Weather comes from Open-Meteo for this place. 0, 0 = work it out from the internet connection.
+#define WEATHER_LAT 0.0f
+#define WEATHER_LON 0.0f
+#define WEATHER_EVERY_MIN 15
+#define TEMP_FAHRENHEIT true
+#define NOTES_URL "https://peppers-pets.adamgriffis.me/api/notes"
+#define NOTE_EVERY_S 60
+// Shown every couple of minutes unless the notes server sets one for this tank.
+#define DEFAULT_LOVE_NOTE "Daddy loves you"
+// While the tank is off, the stats keep changing at these rates per minute (up to 12 hours).
+#define AWAY_FULL_PER_MIN   0.1f
+#define AWAY_HAPPY_PER_MIN  0.08f
+#define AWAY_ENERGY_PER_MIN 0.5f

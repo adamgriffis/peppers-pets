@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Love notes and alarms</title>
+<style>
+:root{--bg:#070b14;--card:#101828;--ln:#23314a;--tx:#e6eefc;--mu:#8fa3c4;--cy:#5ee6ff;--pk:#ff7aa8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#14203a,var(--bg) 70%);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:460px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{margin:0 0 14px;color:var(--mu)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:.85rem;color:var(--mu);margin-bottom:6px}
+input,textarea{width:100%;background:#0a111f;color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{resize:none;height:84px}
+input:focus,textarea:focus{outline:2px solid var(--cy);outline-offset:1px}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px}
+.count{font-size:.8rem;color:var(--mu)}
+button{background:var(--pk);color:#1a0610;border:0;border-radius:10px;padding:11px 18px;font:600 1rem system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip.on{background:var(--cy);color:#04141a;border-color:var(--cy)}
+.chip{background:#16233a;color:var(--tx);border:1px solid var(--ln);font-weight:500;font-size:.9rem;padding:7px 11px}
+#status{min-height:1.4em;margin-top:10px;font-size:.9rem}
+.al{border-top:1px solid var(--ln);padding:10px 0}.al:first-child{border-top:0}
+.al .top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.al b{min-width:70px}.al input[type=time]{width:auto;padding:6px 8px}
+.al .days{display:flex;gap:4px;margin-top:8px}.al .days button,.al .sv{padding:5px 0;width:34px;font-size:.8rem;font-weight:600}
+.al .sv{width:auto;padding:6px 12px}
+.sw{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--mu)}.sw input{width:auto}
+.ok{color:#7ef0a6}.err{color:#ff8a8a}
+ul{list-style:none;margin:0;padding:0}
+li{padding:8px 0;border-top:1px solid var(--ln);display:flex;justify-content:space-between;gap:12px}
+li:first-child{border-top:0}
+li time{color:var(--mu);font-size:.8rem;white-space:nowrap}
+a{color:var(--cy)}
+</style>
+</head><body><main>
+<h1>Love notes</h1>
+<p>Your note shows up on the tank within a minute or two, with hearts around it.</p>
+
+<div class="card" id="passCard">
+ <label for="pass">Passcode</label>
+ <input id="pass" type="password" autocomplete="current-password">
+ <p style="margin:8px 0 0;font-size:.85rem">This browser remembers it after your first note.</p>
+</div>
+
+<div class="card">
+ <label>Send to</label>
+ <div class="chips" id="to" style="margin:0 0 14px"><button class="chip on" data-to="all">Every tank</button></div>
+ <label for="text">Your note</label>
+ <textarea id="text" maxlength="60" placeholder="Goodnight Pip &lt;3"></textarea>
+ <div class="row"><span class="count" id="count">0 / 60</span><button id="send">Send to the tank</button></div>
+ <div class="chips">
+  <button class="chip" data-t="Daddy loves you <3">Daddy loves you</button>
+  <button class="chip" data-t="Goodnight, sleep tight <3">Goodnight</button>
+  <button class="chip" data-t="Good morning sunshine!">Good morning</button>
+  <button class="chip" data-t="Have a great day at school!">School day</button>
+ </div>
+ <div id="status" role="status"></div>
+</div>
+
+<div class="card">
+ <label>Alarm clocks</label>
+ <p style="font-size:.85rem;margin-bottom:8px">At alarm time the lights come on and the pet wakes up. Ash howls; Pip and Spike beep. Any button on the tank stops it.</p>
+ <div id="alarms"><p style="margin:0">Enter the passcode to set alarms.</p></div>
+</div>
+
+<div class="card">
+ <label>Recent notes</label>
+ <ul id="list"><li><span>Enter the passcode to see past notes.</span></li></ul>
+</div>
+<p style="font-size:.85rem">Hearts: type &lt;3 or a heart emoji. Letters outside plain English (and other emoji) are left out, because the tank's font cannot draw them. <a href="/">Back to the emulator</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='peppers.notes.pass';
+let pass=localStorage.getItem(KEY)||'';
+if(pass){$('pass').value=pass;$('passCard').style.display='none'}
+const count=()=>{$('count').textContent=$('text').value.length+' / 60'};
+$('text').addEventListener('input',count);
+let to='all';
+function pickTo(b){to=b.dataset.to;document.querySelectorAll('#to .chip').forEach(c=>c.classList.toggle('on',c===b))}
+function tankChips(names){
+ const box=$('to');box.querySelectorAll('[data-to]:not([data-to="all"])').forEach(c=>c.remove());
+ for(const n of names){const b=document.createElement('button');b.className='chip'+(to===n?' on':'');b.dataset.to=n;b.textContent=n;box.append(b)}
+ box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>pickTo(b));
+}
+tankChips([]);
+document.querySelectorAll('.chip[data-t]').forEach(b=>b.addEventListener('click',()=>{$('text').value=b.dataset.t;count();$('text').focus()}));
+function status(msg,cls){$('status').textContent=msg;$('status').className=cls||''}
+function when(iso){const d=new Date(iso);return d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})}
+async function load(){
+ if(!pass)return;
+ try{
+  const r=await fetch('/api/notes?after=0&passcode='+encodeURIComponent(pass),{cache:'no-store'});
+  if(r.status===401){localStorage.removeItem(KEY);pass='';$('passCard').style.display='';status('That passcode is wrong.','err');return}
+  const d=await r.json();tankChips(d.tanks||[]);alarmRows(d.tanks||[],d.alarms||{});const ul=$('list');ul.innerHTML='';
+  const notes=(d.notes||[]).slice().reverse();
+  if(!notes.length){ul.innerHTML='<li><span>No notes yet.</span></li>';return}
+  for(const n of notes){const li=document.createElement('li');const s=document.createElement('span');s.textContent=n.text;const t=document.createElement('time');t.textContent=(n.to&&n.to!=='all'?'to '+n.to+', ':'')+when(n.at);li.append(s,t);ul.append(li)}
+ }catch(e){}
+}
+const DAYS=['S','M','T','W','T','F','S'],DAY_NAMES=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function alarmRows(names,alarms){
+ const box=$('alarms');box.innerHTML='';
+ if(!names.length){box.innerHTML='<p style="margin:0">No tanks are set up on the server yet.</p>';return}
+ for(const n of names){
+  const a=alarms[n]||{on:false,time:'07:00',days:[1,2,3,4,5]},row=document.createElement('div');row.className='al';
+  row.innerHTML=`<div class="top"><b></b><input type="time"><label class="sw"><input type="checkbox"> On</label><button class="sv">Save</button></div><div class="days"></div><div class="st" style="font-size:.8rem;min-height:1.2em;margin-top:4px"></div>`;
+  row.querySelector('b').textContent=n;row.querySelector('input[type=time]').value=a.time;row.querySelector('input[type=checkbox]').checked=a.on;
+  const sel=new Set(a.days),dbox=row.querySelector('.days');
+  DAYS.forEach((d,i)=>{const b=document.createElement('button');b.className='chip'+(sel.has(i)?' on':'');b.textContent=d;b.title=DAY_NAMES[i];b.setAttribute('aria-pressed',sel.has(i));
+   b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);b.classList.toggle('on',sel.has(i));b.setAttribute('aria-pressed',sel.has(i))};dbox.append(b)});
+  const st=row.querySelector('.st');
+  row.querySelector('.sv').onclick=async()=>{
+   const on=row.querySelector('input[type=checkbox]').checked,time=row.querySelector('input[type=time]').value;
+   if(on&&!sel.size){st.textContent='Pick at least one day.';st.className='st err';return}
+   st.textContent='Saving...';st.className='st';
+   try{const r=await fetch('/api/notes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({passcode:pass,to:n,alarm:{on,time,days:[...sel]}})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){st.textContent=on?`Saved. ${n}'s tank picks it up within a minute or two.`:'Saved. The alarm is off.';st.className='st ok'}else{st.textContent=d.error||'Could not save.';st.className='st err'}
+   }catch(e){st.textContent='Could not reach the server.';st.className='st err'}
+  };
+  box.append(row);
+ }
+}
+$('send').addEventListener('click',async()=>{
+ const p=$('pass').value.trim(),text=$('text').value.trim();
+ if(!p){status('Enter the passcode first.','err');$('passCard').style.display='';$('pass').focus();return}
+ if(!text){status('Write a note first.','err');return}
+ $('send').disabled=true;status('Sending...');
+ try{
+  const r=await fetch('/api/notes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({passcode:p,text,to})});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok){pass=p;localStorage.setItem(KEY,p);$('passCard').style.display='none';$('text').value='';count();status(to==='all'?'Sent. It will pop up on every tank soon.':'Sent. It will pop up on '+to+"'s tank soon.",'ok');load()}
+  else status(d.error||'Could not send the note.','err');
+ }catch(e){status('Could not reach the server. Check your connection.','err')}
+ $('send').disabled=false;
+});
+$('pass').addEventListener('change',()=>{pass=$('pass').value.trim();if(pass)localStorage.setItem(KEY,pass);load()});
+load();
+</script>
+</body></html>

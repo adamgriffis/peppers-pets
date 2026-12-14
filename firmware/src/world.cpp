@@ -5,6 +5,7 @@
 #include "gfx.h"
 #include "assets.h"
 #include "audio.h"
+#include "net.h"
 #include <stdarg.h>
 
 PetKind kind = OCTO;
@@ -115,17 +116,71 @@ void actPlay() {
   }
   say(TXT[kind].toy, nm());
 }
-static void setLights(bool on) {
+static void setLights(bool on, bool bedtime = false) {
   lights = on;
   if (!on) {
     if (wolfLike() && O.mode != M_SLEEP) { O.mode = M_HOWL; O.timer = 2.4f; } else sleepNow();
-    say("Lights out. %s %s.", nm(), TXT[kind].rest);
+    say("%s. %s %s.", bedtime ? "Bedtime" : "Lights out", nm(), TXT[kind].rest);
   } else if (O.mode == M_SLEEP || O.mode == M_HOWL) {
     if (S->energy > 25) { wake(); say("Good morning, %s.", nm()); }
     else say("%s is too tired to wake up yet.", nm());
   }
 }
 void actLights() { setLights(!lights); }
+void clockLights(bool on) { if (on != lights) setLights(on, true); }
+
+// ---------- love notes, weather and time away (net.cpp feeds these from main.cpp) ----------
+static float noteAgain = 0; static int noteRepeats = 0; static char noteText[64] = "";
+static void heartBurst(int n) {
+  for (int i = 0; i < n; i++) { Heart* h = hearts.add(); if (!h) break; *h = {O.x + rnd(-24, 24), O.y - rnd(10, 40), rnd(.8f, 1.4f)}; }
+}
+Pool<Heart, 40> rainHearts;  // hearts falling from the top when a note arrives
+static void heartRain(int n) {
+  for (int i = 0; i < n; i++) { Heart* h = rainHearts.add(); if (!h) break; *h = {rnd(8, 312), rnd(-120, -6), rnd(.6f, 1)}; }  // l: speed
+}
+void showNote(const char* text) {
+  strlcpy(noteText, text, sizeof noteText);
+  heartRain(28); playChime();
+  strlcpy(caption, text, sizeof caption); captionHearts = true; msgT = 9;
+  Serial.printf("Love note: %s\n", text);
+  heartBurst(6); O.joy = 1.5f; S->happy = clampf(S->happy + 10);
+  noteRepeats = 2; noteAgain = 45;  // show it twice more, in case nobody was looking
+}
+static const char* sceneName() {
+  static char b[32];
+  if (isDragon()) return "the desert";
+  if (isWolf()) { snprintf(b, sizeof b, "%s's forest", nm()); return b; }
+  return "the water";
+}
+// The alarm clock: the lights come on and the pet wakes. Ash howls; the others beep (main.cpp repeats this).
+void alarmRing(bool first) {
+  if (first) { lights = true; if (O.mode == M_SLEEP) wake(); say("Wake up! Time to get up."); msgT = 8; }
+  if (isWolf()) { if (O.mode != M_HOWL) { O.mode = M_HOWL; O.timer = 2.4f; } }  // entering the howl pose plays the howl
+  else playAlarm();
+}
+void alarmStop() { say("Good morning! The alarm is off."); heartBurst(4); }
+void sayWeather(int w) {
+  static const char* const L[WX_COUNT] = {
+    "The sky is clear over %s.", "Clouds roll over %s.", "Fog drifts over %s.", "A light drizzle falls on %s.",
+    "It is raining on %s.", "Snow is falling on %s.", "A thunderstorm rolls over %s."};
+  if (w >= 0 && w < WX_COUNT) say(L[w], sceneName());
+}
+// mins: how long the tank was off. The stats change as if the pets slept through it.
+void applyAway(float mins) {
+  mins = clampf(mins, 0, 720);
+  for (auto& p : pets) {
+    p.full = clampf(p.full - mins * AWAY_FULL_PER_MIN);
+    p.happy = clampf(p.happy - mins * AWAY_HAPPY_PER_MIN);
+    p.energy = clampf(p.energy + mins * AWAY_ENERGY_PER_MIN);
+  }
+  if (mins < 30) return;
+  int h = (int)(mins / 60 + .5f), m = (int)mins;
+  char away[24];
+  if (mins < 60) snprintf(away, sizeof away, "%d minutes", m);
+  else if (h == 1) snprintf(away, sizeof away, "an hour");
+  else snprintf(away, sizeof away, "%d hours", h);
+  say("%s missed you. You were away for %s.", nm(), away);
+}
 
 static void spawnCrab(bool manual) {
   if (wolfLike()) return;
@@ -634,8 +689,9 @@ static void dragonAI(float dt, float f) {
 // ---------- step ----------
 void step(float dt) {
   t += dt; float f = dt * 30, m = dt / 60 * timeScale; bool asleep = O.mode == M_SLEEP;
-  S->full = clampf(S->full - 1.0f * m);
-  S->happy = clampf(S->happy - (.7f + (S->full < 25 ? .8f : 0) + (S->energy < 20 ? .4f : 0)) * m);
+  float sk = asleep ? .1f : 1;  // asleep, hunger and boredom build ten times slower, so a night's sleep does not empty the meters
+  S->full = clampf(S->full - 1.0f * sk * m);
+  S->happy = clampf(S->happy - (.7f + (S->full < 25 ? .8f : 0) + (S->energy < 20 ? .4f : 0)) * sk * m);
   S->energy = clampf(S->energy + (asleep ? 4 : -.6f) * m);
   O.timer -= dt; O.flash = max(0.f, O.flash - dt * 1.2f); O.joy -= dt;
   if (isDragon()) dragonAI(dt, f); else if (wolfLike()) wolfAI(dt, f); else { octoAI(dt, f); armsUpdate(dt); }
@@ -694,16 +750,22 @@ void step(float dt) {
   }
   for (int i = 0; i < zs.n; i++) { zs[i].y -= .35f * f; zs[i].x += .15f * f; zs[i].l -= dt * .45f; }
   for (int i = hearts.n - 1; i >= 0; i--) if (hearts[i].l <= 0) hearts.erase(i);
+  for (int i = rainHearts.n - 1; i >= 0; i--) { Heart& h = rainHearts[i]; h.y += (.9f + h.l * 1.3f) * f; h.x += sinf(t * 2 + i) * .3f * f; if (h.y > 250) rainHearts.erase(i); }
   for (int i = sparks.n - 1; i >= 0; i--) if (sparks[i].l <= 0) sparks.erase(i);
   for (int i = ink.n - 1; i >= 0; i--) if (ink[i].l <= 0) ink.erase(i);
   for (int i = zs.n - 1; i >= 0; i--) if (zs[i].l <= 0) zs.erase(i);
   if (msgT > 0) msgT -= dt;
-  // Every couple of minutes, a note from Adam, framed by hearts.
+  // A note sent from the website shows twice more after it arrives.
+  if (noteRepeats > 0 && (noteAgain -= dt) <= 0) {
+    strlcpy(caption, noteText, sizeof caption); captionHearts = true; msgT = 9; heartBurst(3); heartRain(12);
+    noteRepeats--; noteAgain = 45;
+  }
+  // Every couple of minutes, the tank's built-in note, framed by hearts.
   static float loveT = 90;
   loveT -= dt;
   if (loveT <= 0) {
-    say(kind == OCTO ? "Adam loves you" : "Daddy loves you");
-    captionHearts = true; msgT = 6; loveT = rnd(110, 150);
+    if (noteRepeats > 0) loveT = 30;  // a sent note is still showing: wait
+    else { say("%s", builtInNote()); captionHearts = true; msgT = 6; loveT = rnd(110, 150); }
   }
 }
 

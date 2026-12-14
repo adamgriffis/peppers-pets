@@ -14,6 +14,21 @@ uint32_t micros() { return fakeMs * 1000; }
 static std::mt19937 rng(12345);
 uint32_t esp_random() { return rng(); }
 void playHowl() {}
+void crunch(float, float) {}
+void playAlarm() {}
+void playChime() {}
+// net.cpp stand-ins: no WiFi on the PC. WX=<0..6> in the environment picks the weather.
+#include "../../firmware/src/net.h"
+const char* const WX_NAMES[WX_COUNT] = {"clear", "cloudy", "foggy", "drizzle", "rain", "snow", "a thunderstorm"};
+static int simWx() { const char* e = getenv("WX"); return e ? atoi(e) : -1; }
+Wx weatherNow() { return simWx() < 0 ? WX_CLEAR : (Wx)simWx(); }
+bool weatherKnown() { return simWx() >= 0; }
+float weatherTempC() { return 12; }
+int weatherTest() { return simWx(); }
+bool netClock(struct tm&) { return false; }
+time_t netNow() { return 0; }
+const char* builtInNote() { return "Daddy loves you"; }
+const char* tankName() { return ""; }
 
 Assets art;
 static const uint16_t* loadBin(const std::string& path) {
@@ -46,6 +61,21 @@ int main(int argc, char** argv) {
   LGFX_Sprite spr; spr.setColorDepth(16);
   if (!spr.createSprite(SCR_W, SCR_H)) { ::printf("sprite alloc failed\n"); return 1; }
   g.s = &spr; loadAssets();
+  // tools/sim/render out_dir assets_dir wx : one frame of every weather in each scene, and a love note
+  if (argc > 3 && std::string(argv[3]) == "wx") {
+    const char* pn[3] = {"octo", "wolf", "dragon"};
+    for (int pk = 0; pk < 3; pk++) for (int hv = 0; hv < 2; hv++) for (int w = 0; w <= WX_COUNT; w++) {
+      char e[8]; snprintf(e, sizeof e, "%d", w < WX_COUNT ? w : 0); setenv("WX", e, 1);
+      holo = hv; lights = true; kind = (PetKind)pk; t = 0; fakeMs = 0; worldInit();
+      for (int f = 0; f < 30 * 5; f++) {
+        fakeMs = f * 1000 / 30;
+        if (w == WX_COUNT && f == 30 * 4) showNote("Goodnight, sleep tight <3");
+        step(1 / 30.f); draw();
+      }
+      char p[256]; snprintf(p, sizeof p, "%s/%s_%s_%s.ppm", out.c_str(), pn[pk], hv ? "holo" : "screen", w < WX_COUNT ? WX_NAMES[w] : "note"); savePPM(spr, p);
+    }
+    return 0;
+  }
   struct Shot { float at; const char* name; };
   for (int pk = 0; pk < 3; pk++) for (int hv = 0; hv < 2; hv++) {
     holo = hv; lights = true; kind = (PetKind)pk; t = 0; fakeMs = 0;
