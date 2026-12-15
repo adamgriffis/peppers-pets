@@ -4,6 +4,7 @@
 #include "../../firmware/src/gfx.h"
 #include "../../firmware/src/world.h"
 #include "../../firmware/src/assets.h"
+#include "../../firmware/src/config.h"
 #include "../../firmware/src/ui.h"
 #include <string>
 #include <vector>
@@ -86,12 +87,12 @@ int main(int argc, char** argv) {
       for (int f = 0; f < 30 * 5; f++) {
         fakeMs = f * 1000 / 30;
         if (f == 30 * 2 && !lt) actLights();
-        if (f == 30 * 3) uiTap(SCR_W - 10, SCR_H - 10);
+        if (f == 30 * 3 && !UI_BAR_ALWAYS) uiTap(SCR_W - 10, SCR_H - 10);
         step(1 / 30.f); uiStep(1 / 30.f); draw();
         if (lt && f == 30 * 3 - 1) { char p[256]; snprintf(p, sizeof p, "%s/%s_tab.ppm", out.c_str(), pn[pk]); savePPM(spr, p); }
       }
       char p[256]; snprintf(p, sizeof p, "%s/%s_bar_%s.ppm", out.c_str(), pn[pk], lt ? "day" : "night"); savePPM(spr, p);
-      while (uiOpen()) { step(1 / 30.f); uiStep(1 / 30.f); }  // let it hide before the next run
+      while (uiOpen() && !UI_BAR_ALWAYS) { step(1 / 30.f); uiStep(1 / 30.f); }  // let it hide before the next run
       for (int f = 0; f < 30; f++) uiStep(1 / 30.f);
     }
     return 0;

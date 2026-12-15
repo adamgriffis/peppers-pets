@@ -108,7 +108,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
 </style></head><body>
 <header>
 <h1>ESP32 pet <b>emulator</b></h1>
-<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. It is a touchscreen desk pet: tap the pet, tap the scene, or tap the tab in the bottom-right corner for the toolbar.</p>
+<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. It is a touchscreen desk pet: tap the pet, tap the scene, or use the button bar along the bottom.</p>
 </header>
 <main>
 <div>
@@ -128,7 +128,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
    <div class="f fr"></div>
   </div>
  </div>
- <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. Tap the tab in the bottom-right corner for Feed, Play, Treat, Lights and Next pet.</div>
+ <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. The bar along the bottom has Feed, Play, Treat, Lights and Next pet.</div>
 </div>
 </div>
 <aside>
@@ -191,7 +191,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <li><b>The SPI push sets the frame rate, not the drawing.</b> Around 200 to 300 primitives a frame is light work for a 240 MHz S3. Pushing 150 KB to the panel is the cost, so 30 fps is the safe target.</li>
  <li><b>Pick the board for the framebuffer.</b> An ESP32-S3 with PSRAM holds a full 16-bit sprite easily. A classic CYD (no PSRAM) often can't allocate 150 KB in one block, so use an 8-bit sprite or draw in two 120-row bands.</li>
  <li><b>No mirroring.</b> The screen faces you on a desk stand, so the firmware draws the picture the right way round (setRotation 1).</li>
- <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and the corner tab opens a toolbar with Feed, Play, Treat, Lights and Next pet. The toolbar hides after 6 seconds.</li>
+ <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and a bar along the bottom has Feed, Play, Treat, Lights and Next pet.</li>
  <li><b>A second pet costs little.</b> The grey wolf shares the stats, actions, particles and drawing calls. Its body is a few smooth outlines (spline torso and head, tapered limb strokes) with one shared outline, posed by a small skeleton: trot, sit, lie, howl. It walks a ground line and jumps for the ball instead of jet swimming.</li>
  <li><b>Pet logic is tiny.</b> Three stats and a mode. Save them with Preferences (NVS) every minute and apply the elapsed decay at boot, as this page does with your browser storage.</li>
 </ul>
@@ -1529,9 +1529,9 @@ function draw(){
  drawToolbar();
 }
 // ---------- touch toolbar (the tank's ui.cpp) ----------
-// A small tab in the bottom-right corner. Tap it and a bar of five buttons slides up.
-// It hides after UI_HIDE_S seconds without a tap.
-const UI_BAR_ALWAYS=false,UI_HIDE_S=6,BAR_H=50,TAB_W=34,TAB_H=24;
+// A bar of five buttons along the bottom edge. With UI_BAR_ALWAYS false, a corner tab
+// shows it instead, and it hides after UI_HIDE_S seconds without a tap.
+const UI_BAR_ALWAYS=true,UI_HIDE_S=6,BAR_H=50,TAB_W=34,TAB_H=24;
 const UI_LABELS=['Feed','Play','Treat','Lights','Next pet'];
 const tb={k:UI_BAR_ALWAYS?1:0,want:UI_BAR_ALWAYS,idle:0};
 const barTop=()=>H-BAR_H*tb.k;
