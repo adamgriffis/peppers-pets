@@ -1,8 +1,12 @@
 # Peppers Pets
 
-A digital pet for a Pepper's ghost "hologram" cube. The screen lies face up under a
-clear cube. A sheet of acrylic at 45 degrees reflects the pet, so it seems to float
-in the cube.
+A touchscreen desk pet. The screen sits in a small desk stand, leaning back a little.
+Tap the pet to stroke it. Tap the scene to drop food. Tap the tab in the bottom-right
+corner to open the toolbar: Feed, Play, Treat, Lights and Next pet. The toolbar hides
+again after 6 seconds.
+
+(It started as a Pepper's ghost "hologram" cube. The reflection was too faint, so the
+screen now faces you. Old saves from the cube switch to the desk view by themselves.)
 
 There are three pets:
 
@@ -24,10 +28,10 @@ If you change a pet in the emulator, make the same change in `firmware/src/`.
 ## Hardware
 
 - Hosyond / LCDWIKI **2.8" ESP32-S3 display** (ES3C28P): ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM), 320x240 IPS, ILI9341V on SPI.
-- Three 12 mm tactile switches: Feed, Play and Pet.
-- The 3D-printed base, the 3" acrylic cube and the splitter sheet. See the case files in the project folder.
+- The 3D-printed desk stand. See the case files in the project folder.
+- Buttons are optional now. The firmware still reads them if you wire them.
 
-### Wiring the buttons
+### Wiring the buttons (optional)
 
 Each switch goes between a GPIO and GND. The firmware turns on the internal pull-ups,
 so you do not need resistors.
@@ -123,27 +127,46 @@ The notes live in the Vercel Blob store `peppers-pets-notes`. After you change a
 
 ## Clock and weather
 
-- **Lights.** They go off at 8:30 PM and come on at 7 AM (`LIGHTS_OFF_MIN` and `LIGHTS_ON_MIN` in `config.h`). Holding Pet still switches them by hand. The hand switch holds until the next scheduled change.
+- **Lights.** They go off at 8:30 PM and come on at 7 AM (`LIGHTS_OFF_MIN` and `LIGHTS_ON_MIN` in `config.h`). The Lights button on the toolbar (or holding a wired Pet button) switches them by hand. The hand switch holds until the next scheduled change.
 - **Time away.** When the tank starts, it works out how long it was off (up to 12 hours). The pets get hungrier and less happy as if they slept through it. While a pet sleeps, hunger and boredom build ten times slower than when it is awake.
 - **Weather.** The tank finds its place from the internet connection and asks Open-Meteo every 15 minutes. To set the place by hand, put the latitude and longitude in `WEATHER_LAT` and `WEATHER_LON`. Clouds, fog, rain, snow and thunderstorms show in every scene. In Pip's tank the rain shows as ripples on the surface. Send `x` to step through every kind of weather for testing.
 - **Clock on screen.** The time and the outside temperature show under the meters.
 
 ## First start: checks
 
-Do these checks with the board on your desk, before it goes in the cube.
+Do these checks with the board on your desk, before it goes in the stand.
 
 | What you see | What to do |
 |---|---|
 | Black areas look white and colours look like a negative | Send `i` in the serial monitor. This toggles colour inversion, and the choice is saved. |
 | Red and blue are swapped | Set `LCD_RGB_ORDER` to `true` in `firmware/src/config.h` and upload again. |
 | The picture is upside down | Change `LCD_ROTATION` from `1` to `3` in `config.h` and upload again. |
-| Text reads backwards on the desk | This is correct. The picture is mirrored for the reflector. Hold **BOOT** for one second, or send `m`, to turn the mirror off for desk testing. |
+| Text reads backwards | The mirror setting is on (it was for the old cube). Send `m`, or hold **BOOT** for one second, to turn it off. |
+| Taps land in the wrong place | Check that the mirror is off (`m`). If taps are still flipped, the rotation is the other way up: see the row above about `LCD_ROTATION`. |
 | Red text "No PSRAM" | The PSRAM settings in `platformio.ini` do not match the board. The ES3C28P needs `qio_opi`. |
 
 The serial monitor prints the frame rate every 10 seconds. At the default 40 MHz SPI clock, expect about 20 to 25 fps.
 For a smoother picture, set `LCD_SPI_HZ` to `80000000` in `config.h`. Keep it if the picture stays clean.
 
 ## Controls
+
+The touch screen is the main control:
+
+| Tap | What happens |
+|---|---|
+| The pet | Stroke it. Four fast taps startle it. |
+| The scene | Drop food where you tapped |
+| The tab in the bottom-right corner | Open the toolbar |
+| **Feed** on the toolbar | Drop food from the top |
+| **Play** on the toolbar | Play: a crab to hunt (Pip), a ball (Ash) or a fly (Spike) |
+| **Treat** on the toolbar | A surprise: a shrimp jar (Pip), a tug rope (Ash) or a paddling pool (Spike) |
+| **Lights** on the toolbar | Lights on or off. The icon is a sun when they are on and a moon when they are off. |
+| **Next pet** on the toolbar | Switch to the next pet |
+
+The toolbar hides after 6 seconds without a tap (`UI_HIDE_S` in `config.h`). Set `UI_BAR_ALWAYS`
+to `1` to keep it on screen all the time.
+
+Wired buttons still work, if you add them:
 
 | Control | Short press | Hold (about 1 second) |
 |---|---|---|
@@ -152,15 +175,12 @@ For a smoother picture, set `LCD_SPI_HZ` to `80000000` in `config.h`. Keep it if
 | Pet (GPIO 14) | Stroke the pet. Four fast strokes startle it. | Lights on or off |
 | BOOT (on the board) | Next pet | Mirror on or off |
 
-On the desk, the touch screen works like the emulator. Tap the pet to stroke it. Tap
-anywhere else to drop food there. Touch does not work through the cube.
-
 Serial commands: `f` feed, `p` play, `t` pet, `l` lights, `c` crab, `n` next pet,
 `m` mirror, `v` hologram or screen art, `i` invert colours, `h` meters, `k` captions,
 `s` pet time (1x, 10x, 60x), `r` reset the pet, `a` sound on or off, `+` / `-` volume,
 `T` clock and weather, `x` test weather, `A` test the alarm, `W` forget WiFi, `?` help.
 
-While the alarm rings, any button stops it and does nothing else.
+While the alarm rings, any tap or button stops it and does nothing else.
 
 The firmware saves the pet's stats and all settings to flash every minute and after each settings change.
 
@@ -168,10 +188,10 @@ The firmware saves the pet's stats and all settings to flash every minute and af
 
 `firmware/src/config.h` holds the pins and the defaults:
 
-- **Mirror** (default on). The reflector flips the picture, so the firmware draws it mirrored.
-- **Hologram art** (default on). The pet uses the art painted on black. Black is invisible in the cube, so only the pet and its scene glow. Send `v` for the full-colour backdrops.
+- **Mirror** (default off). Only for the old hologram cube, where the reflector flipped the picture.
+- **Hologram art** (default off). The full-colour scenes show by default. Send `v` for the old art painted on black.
 - **Pet time** (default 1x). Stats change in real time. Use 10x or 60x to test hunger and sleep quickly.
-- **Meters and captions** (default on). Three stat bars in the corner and short messages along the bottom.
+- **Meters and captions** (default on). Three stat bars in the top-left corner and short messages along the top.
 - **Names.** Pip, Ash and Spike.
 
 ## How it works

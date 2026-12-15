@@ -108,7 +108,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
 </style></head><body>
 <header>
 <h1>ESP32 pet <b>emulator</b></h1>
-<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. Switch to the hologram cube to see how it reads as a Pepper's ghost reflection.</p>
+<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. It is a touchscreen desk pet: tap the pet, tap the scene, or tap the tab in the bottom-right corner for the toolbar.</p>
 </header>
 <main>
 <div>
@@ -116,8 +116,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <div id="room"><i class="wall"></i><i class="halo"></i><i class="desk"></i><i class="pool"></i><i class="shine"></i></div>
  <div id="dev">
   <div class="bez"><canvas id="scr" width="320" height="240" aria-label="Pet screen. Tap the octopus to pet it, tap the water to drop food."></canvas></div>
-  <div class="hw"><button class="hb" data-a="feed" aria-label="Feed">A</button><button class="hb" data-a="play" aria-label="Play">B</button><button class="hb" data-a="lights" aria-label="Lights">C</button></div>
-  <div class="cap" id="cap">ESP32-S3 · 2.4in IPS · 320×240</div>
+    <div class="cap" id="cap">ESP32-S3 · 2.8in IPS touch · 320×240</div>
  </div>
  <div id="tank">
   <div class="cube" id="cube">
@@ -129,7 +128,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
    <div class="f fr"></div>
   </div>
  </div>
- <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks.</div>
+ <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. Tap the tab in the bottom-right corner for Feed, Play, Treat, Lights and Next pet.</div>
 </div>
 </div>
 <aside>
@@ -147,11 +146,10 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
    <button class="btn crab" data-a="crab" id="crabBtn">Send in a crab</button>
    <button class="btn combo" data-a="combo" id="comboBtn">Feed + Play: drop a shrimp jar</button>
   </div>
-  <p class="hint">Keys: F feed, P play, L lights, C crab. The A, B and C buttons under the screen do the same. Hold Feed and Play together (A and B, or F and P) for a surprise; J does it too.</p>
+  <p class="hint">Keys: F feed, P play, L lights, C crab. Hold Feed and Play together (A and B, or F and P) for a surprise; J does it too.</p>
  </div>
  <div class="card">
   <h3>Display</h3>
-  <div class="row">View<div class="seg" data-k="view"><button data-v="screen">Screen</button><button data-v="holo">Hologram cube</button></div></div>
   <div class="row" id="szRow">Size<div class="seg" data-k="size"><button data-v="fit">Fit</button><button data-v="t24">2.4in</button><button data-v="t28">2.8in</button><button data-v="px">1:1 px</button></div></div>
   <div class="row">Palette<div class="seg" data-k="pal"><button data-v="color">RGB565</button><button data-v="mono">Mono 1-bit</button></div></div>
   <div class="row">Frame rate<div class="seg" data-k="fps"><button data-v="30">30 fps</button><button data-v="60">60 fps</button></div></div>
@@ -161,7 +159,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
   <div class="row" id="shRow"><label class="btn" style="position:relative;display:inline-flex;align-items:center;padding:0 14px;font-size:14px">Load PNG sheet<input type="file" id="shFile" accept="image/png,image/webp,image/gif,image/jpeg" style="position:absolute;opacity:0;width:1px;height:1px"></label><button class="lnk" id="shClr">Remove sheet</button></div>
   <p class="hint" id="shInfo">Codex art is a built-in sheet made with the Codex CLI. To use your own, load a PNG. Sheet layout: 4 rows (trot, sit, howl, sleep) of square frames facing right, feet on the bottom edge, background transparent or pure black.</p>
   <div class="row"><label class="ck"><input type="checkbox" id="oHud"> On-screen meters</label><label class="ck"><input type="checkbox" id="oDec"> Tank decor</label></div>
-  <p class="hint">Size 2.4in and 2.8in use CSS millimetres, so they are close to real size, not exact. Pure black pixels vanish in the cube, which is why the pet is bright art on black.</p>
+  <p class="hint">Size 2.4in and 2.8in use CSS millimetres, so they are close to real size, not exact.</p>
  </div>
  <div class="card">
   <h3>Clock, weather and notes</h3>
@@ -192,8 +190,8 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <li><b>Same drawing calls.</b> Every shape on screen goes through a small wrapper named after LovyanGFX: fillScreen, fillCircle, fillEllipse, fillTriangle, fillRect, fillArc, drawCircle, drawLine, drawPixel, plus a fillPolygon that the device does as a scanline fill. Colors are RGB565. Porting is mostly swapping <code>g.</code> for an <code>LGFX_Sprite</code>.</li>
  <li><b>The SPI push sets the frame rate, not the drawing.</b> Around 200 to 300 primitives a frame is light work for a 240 MHz S3. Pushing 150 KB to the panel is the cost, so 30 fps is the safe target.</li>
  <li><b>Pick the board for the framebuffer.</b> An ESP32-S3 with PSRAM holds a full 16-bit sprite easily. A classic CYD (no PSRAM) often can't allocate 150 KB in one block, so use an 8-bit sprite or draw in two 120-row bands.</li>
- <li><b>Mirror for the reflector.</b> A 45° reflector flips the image, so the firmware draws it mirrored. In LovyanGFX, setRotation values 4 to 7 are the mirrored orientations.</li>
- <li><b>Plan input for the tank.</b> Once the screen faces up under the reflector you can't tap it. Use a capacitive pad or buttons on the base, mapped to the same Feed, Play and Lights actions.</li>
+ <li><b>No mirroring.</b> The screen faces you on a desk stand, so the firmware draws the picture the right way round (setRotation 1).</li>
+ <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and the corner tab opens a toolbar with Feed, Play, Treat, Lights and Next pet. The toolbar hides after 6 seconds.</li>
  <li><b>A second pet costs little.</b> The grey wolf shares the stats, actions, particles and drawing calls. Its body is a few smooth outlines (spline torso and head, tapered limb strokes) with one shared outline, posed by a small skeleton: trot, sit, lie, howl. It walks a ground line and jumps for the ball instead of jet swimming.</li>
  <li><b>Pet logic is tiny.</b> Three stats and a mode. Save them with Preferences (NVS) every minute and apply the elapsed decay at boot, as this page does with your browser storage.</li>
 </ul>
@@ -270,7 +268,7 @@ const DEFS={octopus:{name:'Pip',full:80,happy:75,energy:90},wolf:{name:'Ash',ful
 const OPT={snd:'on',art:'codex',pet:'octopus',view:'screen',size:'fit',pal:'color',fps:'30',sp:'10',hud:true,dec:true,wx:'live',clk:'on'};
 let pets={octopus:{...DEFS.octopus},wolf:{...DEFS.wolf},dragon:{...DEFS.dragon}},opt={...OPT},lastSave=Date.now();
 try{const s=JSON.parse(localStorage.getItem('octopet.v1')||'null');
- if(s){opt={...OPT,...s.opt};
+ if(s){opt={...OPT,...s.opt,view:'screen'};
   if(s.pets){for(const k in pets)pets[k]={...pets[k],...(s.pets[k]||{})};lastSave=s.last||lastSave}
   else if(s.S){pets.octopus={...pets.octopus,...s.S};lastSave=s.S.last||lastSave}}}catch(e){}
 {const mins=Math.min(720,Math.max(0,(Date.now()-lastSave)/60000));for(const p of Object.values(pets)){delete p.last;p.full=clamp(p.full-mins*.1);p.happy=clamp(p.happy-mins*.08);p.energy=clamp(p.energy+mins*.5)}}
@@ -479,6 +477,8 @@ let taps=[];
 function tap(e){
  const c=e.currentTarget,r=c.getBoundingClientRect();
  const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+ if(alarm.on){stopAlarm(true);return} // any tap stops the alarm, and does nothing else
+ if(uiTap(x,y))return;
  const cx=wolf()?O.x+O.dir*8:O.x,cy=wolf()?GY-36-O.jy:O.y+4;
  if(Math.hypot(x-cx,y-cy)<(wolf()?36:30)){
   if(O.mode==='sleep'){hearts.push({x:cx,y:cy-30,l:1});say(`${nm()} is asleep. Shh.`);return}
@@ -1526,6 +1526,46 @@ function draw(){
  rainHearts.forEach((h,i)=>heart(h.x,h.y,rgbf([255,90+(i%3)*30,150])));
  drawWeatherFront();
  if(opt.hud)drawHud();
+ drawToolbar();
+}
+// ---------- touch toolbar (the tank's ui.cpp) ----------
+// A small tab in the bottom-right corner. Tap it and a bar of five buttons slides up.
+// It hides after UI_HIDE_S seconds without a tap.
+const UI_BAR_ALWAYS=false,UI_HIDE_S=6,BAR_H=50,TAB_W=34,TAB_H=24;
+const UI_LABELS=['Feed','Play','Treat','Lights','Next pet'];
+const tb={k:UI_BAR_ALWAYS?1:0,want:UI_BAR_ALWAYS,idle:0};
+const barTop=()=>H-BAR_H*tb.k;
+function uiStep(dt){
+ if(tb.want&&!UI_BAR_ALWAYS){tb.idle+=dt;if(tb.idle>UI_HIDE_S)tb.want=false}
+ const goal=tb.want?1:0;tb.k+=(goal-tb.k)*Math.min(1,dt*12);if(Math.abs(goal-tb.k)<.01)tb.k=goal;
+}
+function nextPet(){const P=['octopus','wolf','dragon'];opt.pet=P[(P.indexOf(opt.pet)+1)%3];applyOpt()}
+function uiPress(i){tb.idle=0;[()=>feed(),play,combo,()=>setLights(!lights),nextPet][i]()}
+function uiTap(x,y){
+ if(tb.want&&tb.k>.5&&y>=barTop()){uiPress(clamp(Math.floor(x/(W/5)),0,4));return true}
+ if(!tb.want&&x>=W-TAB_W-6&&y>=H-TAB_H-6){tb.want=true;tb.idle=0;return true}
+ return false;
+}
+// the device draws these labels with LovyanGFX Font2 (16 px)
+function uiText(s,x,y,c){g.n++;sx.fillStyle=g.css(c);sx.font='500 13px Inter,system-ui,sans-serif';sx.textAlign='center';sx.textBaseline='top';sx.fillText(s,R(x),R(y)+1)}
+function drawToolbar(){
+ const d=g.dim;g.dim=Math.max(d,.75);
+ const bg=rgb(14,22,38),edge=rgb(60,84,120),ink=rgb(225,235,255);
+ if(tb.k<.99&&!UI_BAR_ALWAYS){const k=1-tb.k,x=W-TAB_W-4,y=H-TAB_H-4+(TAB_H+6)*tb.k;
+  g.fillRectA(x,y,TAB_W,TAB_H,bg,.7*k);const lc=rgbf([190,205,235],k);
+  for(let i=0;i<3;i++)g.fillRect(x+9,y+6+i*5,TAB_W-18,2,lc)}
+ if(tb.k>.01){const y0=barTop(),bw=W/5,tint=[[255,170,90],[120,225,255],[255,150,200],[200,190,255],[170,230,150]];
+  g.fillRectA(0,y0,W,BAR_H,bg,.88);g.fillRect(0,y0,W,1,edge);
+  for(let i=0;i<5;i++){const cx=bw*i+bw/2,y=y0+15,c=rgbf(tint[i]);
+   if(i)g.fillRect(bw*i,y0+8,1,BAR_H-16,edge);
+   if(i===0){g.fillCircle(cx-6,y+3,3,c);g.fillCircle(cx+6,y+3,3,c);g.fillCircle(cx,y-5,3,c)}
+   else if(i===1){g.fillCircle(cx,y,8,c);g.fillArc(cx,y,5,6,200,340,bg);g.fillArc(cx,y,5,6,20,160,bg)}
+   else if(i===2){g.fillRect(cx-8,y-3,16,11,c);g.fillRect(cx-9,y-6,18,4,c);g.fillRect(cx-1,y-6,2,14,bg);g.fillCircle(cx-3,y-9,2.5,c);g.fillCircle(cx+3,y-9,2.5,c)}
+   else if(i===3){if(lights){g.fillCircle(cx,y,5,c);for(let k=0;k<8;k++){const a=k*Math.PI/4;g.drawLine(cx+Math.cos(a)*7,y+Math.sin(a)*7,cx+Math.cos(a)*10,y+Math.sin(a)*10,c)}}
+    else{g.fillCircle(cx,y,8,c);g.fillCircle(cx+4,y-3,7,bg)}}
+   else{g.fillEllipse(cx,y+4,6,5,c);g.fillCircle(cx-7,y-2,2.5,c);g.fillCircle(cx-2.5,y-6,2.5,c);g.fillCircle(cx+2.5,y-6,2.5,c);g.fillCircle(cx+7,y-2,2.5,c)}
+   uiText(UI_LABELS[i],cx,y0+30,ink)}}
+ g.dim=d;
 }
 // Panel output: RGB565 quantize or 1-bit ordered dither; for the cube, black becomes transparent.
 const BY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
@@ -1591,7 +1631,7 @@ function loop(now){
  const el=Math.min(250,now-last);last=now;acc+=el;
  if(acc<1000/(+opt.fps)-2)return;
  const dt=Math.min(acc,100)/1000;acc=0;
- step(dt);draw();post();
+ step(dt);uiStep(dt);draw();post();
  if(opt.view==='holo')cube.style.transform=`rotateX(-7deg) rotateY(${Math.sin(now/2600)*16}deg)`;
  fc++;ft+=dt;ui+=dt;
  if(msgT>0)msgT-=dt;

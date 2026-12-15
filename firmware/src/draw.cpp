@@ -6,6 +6,7 @@
 #include "gfx.h"
 #include "assets.h"
 #include "wolf_sheet.h"
+#include "ui.h"
 
 extern bool octoBedded();
 extern bool wolfBedded();
@@ -834,4 +835,5 @@ void draw() {
   drawWeatherFront();
   if (hudOn) drawHud();
   drawCaption();
+  uiDraw();
 }
