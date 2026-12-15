@@ -4,6 +4,7 @@
 #include "../../firmware/src/gfx.h"
 #include "../../firmware/src/world.h"
 #include "../../firmware/src/assets.h"
+#include "../../firmware/src/ui.h"
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ void playHowl() {}
 void crunch(float, float) {}
 void playAlarm() {}
 void playChime() {}
+void nextPet() { setPet((PetKind)((kind + 1) % 3)); }
 // net.cpp stand-ins: no WiFi on the PC. WX=<0..6> in the environment picks the weather.
 #include "../../firmware/src/net.h"
 const char* const WX_NAMES[WX_COUNT] = {"clear", "cloudy", "foggy", "drizzle", "rain", "snow", "a thunderstorm"};
@@ -73,6 +75,24 @@ int main(int argc, char** argv) {
         step(1 / 30.f); draw();
       }
       char p[256]; snprintf(p, sizeof p, "%s/%s_%s_%s.ppm", out.c_str(), pn[pk], hv ? "holo" : "screen", w < WX_COUNT ? WX_NAMES[w] : "note"); savePPM(spr, p);
+    }
+    return 0;
+  }
+  // tools/sim/render out_dir assets_dir ui : the corner tab, then the touch toolbar, for each pet (lights on and off)
+  if (argc > 3 && std::string(argv[3]) == "ui") {
+    const char* pn[3] = {"octo", "wolf", "dragon"};
+    for (int pk = 0; pk < 3; pk++) for (int lt = 1; lt >= 0; lt--) {
+      holo = false; lights = true; kind = (PetKind)pk; t = 0; fakeMs = 0; worldInit();
+      for (int f = 0; f < 30 * 5; f++) {
+        fakeMs = f * 1000 / 30;
+        if (f == 30 * 2 && !lt) actLights();
+        if (f == 30 * 3) uiTap(SCR_W - 10, SCR_H - 10);
+        step(1 / 30.f); uiStep(1 / 30.f); draw();
+        if (lt && f == 30 * 3 - 1) { char p[256]; snprintf(p, sizeof p, "%s/%s_tab.ppm", out.c_str(), pn[pk]); savePPM(spr, p); }
+      }
+      char p[256]; snprintf(p, sizeof p, "%s/%s_bar_%s.ppm", out.c_str(), pn[pk], lt ? "day" : "night"); savePPM(spr, p);
+      while (uiOpen()) { step(1 / 30.f); uiStep(1 / 30.f); }  // let it hide before the next run
+      for (int f = 0; f < 30; f++) uiStep(1 / 30.f);
     }
     return 0;
   }

@@ -1,4 +1,4 @@
-// Peppers Pets: a hologram desk pet for the 2.8" ESP32-S3 display.
+// Peppers Pets: a touchscreen desk pet for the 2.8" ESP32-S3 display.
 // The pet logic and drawing mirror the web emulator in ../emulator/index.html.
 #include <Arduino.h>
 #include <Preferences.h>
@@ -10,6 +10,7 @@
 #include "world.h"
 #include "audio.h"
 #include "net.h"
+#include "ui.h"
 
 // The scenes build 1.3 KB Poly objects on the stack; the default 8 KB loop stack
 // overflowed in the desert scene. 32 KB leaves plenty of headroom.
@@ -30,9 +31,12 @@ static int bootReason = 0, bootRtcReason = 0;
 static bool quickFlag = false, quickPending = false;
 
 // ---------- saved settings and stats (NVS) ----------
+// Version 2: the desk pet. A version 1 save (the hologram cube) keeps its pet, stats and
+// sound, but drops the cube's mirror and hologram art settings.
+#define PREFS_VER 2
 static void save() {
   prefs.begin("pets", false);
-  prefs.putUChar("ver", 1);
+  prefs.putUChar("ver", PREFS_VER);
   prefs.putUChar("pet", kind);
   prefs.putBool("mirror", mirror);
   prefs.putBool("invert", invertPanel);
@@ -49,7 +53,8 @@ static void save() {
 }
 static void load() {
   prefs.begin("pets", true);
-  if (prefs.getUChar("ver", 0) == 1) {
+  uint8_t ver = prefs.getUChar("ver", 0);
+  if (ver == 1 || ver == PREFS_VER) {
     kind = (PetKind)min<uint8_t>(2, prefs.getUChar("pet", DEFAULT_PET));
     mirror = prefs.getBool("mirror", DEFAULT_MIRROR);
     invertPanel = prefs.getBool("invert", LCD_INVERT_DEFAULT);
@@ -61,6 +66,7 @@ static void load() {
     volume = prefs.getFloat("volume", 1);
     if (prefs.getBytesLength("stats") == sizeof pets) prefs.getBytes("stats", pets, sizeof pets);
     savedAt = prefs.getULong("savedAt", 0);
+    if (ver == 1) { mirror = DEFAULT_MIRROR; holo = DEFAULT_HOLO; Serial.println("Old hologram settings found: switched to the desk pet view"); }
   } else kind = (PetKind)DEFAULT_PET;
   prefs.end();
 }
@@ -85,7 +91,7 @@ struct LcdLock {
 };
 
 static void applyRotation() { LcdLock l; lcd->setRotation(LCD_ROTATION + (mirror ? 4 : 0)); }
-static void nextPet() { setPet((PetKind)((kind + 1) % 3)); save(); }
+void nextPet() { setPet((PetKind)((kind + 1) % 3)); save(); }
 static void toggleMirror() { mirror = !mirror; applyRotation(); Serial.printf("Mirror %s\n", mirror ? "on" : "off"); save(); }
 
 // ---------- alarm clock (set on the notes page) ----------
@@ -287,7 +293,9 @@ void loop() {
   if (touch && !touching) touchSince = ms;
   if (touch && touchSince && ms - touchSince >= 40 && ms - lastTap >= 300) {
     Serial.printf("Tap at %d,%d\n", (int)tx, (int)ty);
-    tapAt(tx, ty); lastTap = ms; touchSince = 0;
+    if (ringing) stopAlarm(true);       // any tap stops the alarm, and does nothing else
+    else if (!uiTap(tx, ty)) tapAt(tx, ty);
+    lastTap = ms; touchSince = 0;
   }
   touching = touch;
 #endif
@@ -298,6 +306,7 @@ void loop() {
   static uint32_t tStep = 0, tDraw = 0, tPush = 0;
   uint32_t t0 = micros();
   step(min(el, .1f));
+  uiStep(min(el, .1f));
   uint32_t t1 = micros();
   draw();
   uint32_t t2 = micros();

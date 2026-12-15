@@ -20,7 +20,7 @@
 #define LCD_ROTATION 1
 #define LCD_BRIGHTNESS 255
 
-// ---- Touch: FT6336G on I2C (used on the bench; it does not work inside the cube) ----
+// ---- Touch: FT6336G on I2C. The main control: tap the pet, the scene, or the toolbar ----
 #define TOUCH_ENABLED 1
 #define PIN_TP_SDA 16
 #define PIN_TP_SCL 15
@@ -40,7 +40,7 @@
 #define AUDIO_HOWL_GAIN    0.25f  // the howl synth's level (the emulator's 0.16 x this)
 #define AUDIO_ALARM_GAIN   0.35f  // the alarm beeps
 
-// ---- Buttons: 12 mm tactile switches from the GPIO to GND (internal pull-ups) ----
+// ---- Buttons (optional now that touch works): 12 mm tactile switches from the GPIO to GND ----
 #define PIN_BTN_FEED 2    // expansion connector
 #define PIN_BTN_PLAY 3    // expansion connector
 #define PIN_BTN_PET  14   // expansion connector
@@ -49,8 +49,8 @@
 
 // ---- Defaults (all of these can be changed at run time and are saved) ----
 #define DEFAULT_PET 0           // 0 octopus, 1 wolf, 2 bearded dragon
-#define DEFAULT_MIRROR true     // the 45 degree reflector flips the picture
-#define DEFAULT_HOLO true       // hologram art (bright on black) instead of full backdrops
+#define DEFAULT_MIRROR false    // only for the old hologram cube, where a 45 degree reflector flipped the picture
+#define DEFAULT_HOLO false      // full-colour scenes; true = the old hologram art (bright on black)
 #define DEFAULT_HUD true        // meters in the top left corner
 #define DEFAULT_CAPTION true    // short messages along the bottom edge
 #define DEFAULT_TIME_SCALE 1    // pet time: 1 = real time; 10 or 60 for testing
@@ -60,6 +60,10 @@
 #define PET_NAME_DRAGON  "Spike"
 
 #define TARGET_FPS 30
+
+// ---- Touch toolbar (ui.cpp) ----
+#define UI_BAR_ALWAYS 0   // 1 = the button bar always shows; 0 = tap the corner tab to show it
+#define UI_HIDE_S 6       // seconds without a tap before the bar hides again
 
 // ---- WiFi, clock, weather and love notes (see net.cpp) ----
 // With no WiFi saved, the tank opens this hotspot. Join it from a phone to pick the home WiFi,
