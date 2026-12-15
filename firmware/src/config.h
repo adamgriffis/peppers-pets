@@ -62,8 +62,8 @@
 #define TARGET_FPS 30
 
 // ---- Touch toolbar (ui.cpp) ----
-#define UI_BAR_ALWAYS 0   // 1 = the button bar always shows; 0 = tap the corner tab to show it
-#define UI_HIDE_S 6       // seconds without a tap before the bar hides again
+#define UI_BAR_ALWAYS 1   // 1 = the bar starts open and stays until its handle collapses it; 0 = it hides after UI_HIDE_S seconds
+#define UI_HIDE_S 6       // with UI_BAR_ALWAYS 0: seconds without a tap before the bar hides again
 
 // ---- WiFi, clock, weather and love notes (see net.cpp) ----
 // With no WiFi saved, the tank opens this hotspot. Join it from a phone to pick the home WiFi,

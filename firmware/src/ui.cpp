@@ -6,6 +6,7 @@
 
 static const int BAR_H = 50;                 // bar height in pixels
 static const int TAB_W = 34, TAB_H = 24;     // the corner tab
+static const int HND_W = 34, HND_H = 14;     // the collapse handle on top of the bar, at the right
 static const int NBTN = 5;
 static const char* LABELS[NBTN] = {"Feed", "Play", "Treat", "Lights", "Next pet"};
 static float openK = UI_BAR_ALWAYS ? 1 : 0;  // 0 hidden .. 1 fully up (it slides)
@@ -35,6 +36,7 @@ static void press(int i) {
 }
 
 bool uiTap(float x, float y) {
+  if (want && openK > .5f && x >= SCR_W - HND_W - 8 && y >= barTop() - HND_H - 4 && y < barTop()) { want = false; return true; }  // collapse
   if (want && openK > .5f && y >= barTop()) {
     int i = (int)(x / (SCR_W / (float)NBTN));
     press(max(0, min(NBTN - 1, i)));
@@ -73,7 +75,7 @@ static void iconNext(float x, float y, uint16_t c) {  // a paw
 void uiDraw() {
   float d = g.dim; g.dim = max(d, .75f);  // readable with the lights off
   uint16_t bg = rgb(14, 22, 38), edge = rgb(60, 84, 120), ink = rgb(225, 235, 255);
-  if (openK < .99f && !UI_BAR_ALWAYS) {  // the corner tab: three short lines
+  if (openK < .99f) {  // the corner tab: three short lines
     float k = 1 - openK;
     float x = SCR_W - TAB_W - 4, y = SCR_H - TAB_H - 4 + (TAB_H + 6) * openK;
     g.fillRectA(x, y, TAB_W, TAB_H, bg, .7f * k);
@@ -82,6 +84,13 @@ void uiDraw() {
   }
   if (openK > .01f) {
     float y0 = barTop(), bw = SCR_W / (float)NBTN;
+    {  // the collapse handle: a small tab with a down arrow
+      float hx = SCR_W - HND_W - 4, hy = y0 - HND_H;
+      g.fillRectA(hx, hy, HND_W, HND_H, bg, .88f);
+      g.fillRect(hx, hy, HND_W, 1, edge); g.fillRect(hx, hy, 1, HND_H, edge); g.fillRect(hx + HND_W - 1, hy, 1, HND_H, edge);
+      float ax = hx + HND_W / 2, ay = hy + 4;
+      g.fillTriangle(ax - 6, ay, ax + 6, ay, ax, ay + 6, rgb(190, 205, 235));
+    }
     g.fillRectA(0, y0, SCR_W, BAR_H, bg, .88f);
     g.fillRect(0, y0, SCR_W, 1, edge);
     static const Col tint[NBTN] = {{255, 170, 90}, {120, 225, 255}, {255, 150, 200}, {200, 190, 255}, {170, 230, 150}};

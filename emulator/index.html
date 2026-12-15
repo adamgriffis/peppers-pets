@@ -108,7 +108,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
 </style></head><body>
 <header>
 <h1>ESP32 pet <b>emulator</b></h1>
-<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. It is a touchscreen desk pet: tap the pet, tap the scene, or tap the tab in the bottom-right corner for the toolbar.</p>
+<p>A working preview of the ESP32 pet at its real 320×240 resolution, drawn only with calls that exist in LovyanGFX. It is a touchscreen desk pet: tap the pet, tap the scene, or use the button bar along the bottom. The small arrow on top of the bar collapses it.</p>
 </header>
 <main>
 <div>
@@ -128,7 +128,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
    <div class="f fr"></div>
   </div>
  </div>
- <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. Tap the tab in the bottom-right corner for Feed, Play, Treat, Lights and Next pet.</div>
+ <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. The bar along the bottom has Feed, Play, Treat, Lights and Next pet. Tap its arrow to collapse it, and the corner tab to bring it back.</div>
 </div>
 </div>
 <aside>
@@ -191,7 +191,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <li><b>The SPI push sets the frame rate, not the drawing.</b> Around 200 to 300 primitives a frame is light work for a 240 MHz S3. Pushing 150 KB to the panel is the cost, so 30 fps is the safe target.</li>
  <li><b>Pick the board for the framebuffer.</b> An ESP32-S3 with PSRAM holds a full 16-bit sprite easily. A classic CYD (no PSRAM) often can't allocate 150 KB in one block, so use an 8-bit sprite or draw in two 120-row bands.</li>
  <li><b>No mirroring.</b> The screen faces you on a desk stand, so the firmware draws the picture the right way round (setRotation 1).</li>
- <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and the corner tab opens a toolbar with Feed, Play, Treat, Lights and Next pet. The toolbar hides after 6 seconds.</li>
+ <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and a bar along the bottom has Feed, Play, Treat, Lights and Next pet.</li>
  <li><b>A second pet costs little.</b> The grey wolf shares the stats, actions, particles and drawing calls. Its body is a few smooth outlines (spline torso and head, tapered limb strokes) with one shared outline, posed by a small skeleton: trot, sit, lie, howl. It walks a ground line and jumps for the ball instead of jet swimming.</li>
  <li><b>Pet logic is tiny.</b> Three stats and a mode. Save them with Preferences (NVS) every minute and apply the elapsed decay at boot, as this page does with your browser storage.</li>
 </ul>
@@ -1529,9 +1529,10 @@ function draw(){
  drawToolbar();
 }
 // ---------- touch toolbar (the tank's ui.cpp) ----------
-// A small tab in the bottom-right corner. Tap it and a bar of five buttons slides up.
-// It hides after UI_HIDE_S seconds without a tap.
-const UI_BAR_ALWAYS=false,UI_HIDE_S=6,BAR_H=50,TAB_W=34,TAB_H=24;
+// A bar of five buttons along the bottom edge. A handle on top of the bar, at the right, collapses it;
+// then a corner tab brings it back. UI_BAR_ALWAYS true: starts open and stays open until collapsed.
+// false: starts collapsed and hides after UI_HIDE_S seconds without a tap.
+const UI_BAR_ALWAYS=true,UI_HIDE_S=6,BAR_H=50,TAB_W=34,TAB_H=24,HND_W=34,HND_H=14;
 const UI_LABELS=['Feed','Play','Treat','Lights','Next pet'];
 const tb={k:UI_BAR_ALWAYS?1:0,want:UI_BAR_ALWAYS,idle:0};
 const barTop=()=>H-BAR_H*tb.k;
@@ -1542,6 +1543,7 @@ function uiStep(dt){
 function nextPet(){const P=['octopus','wolf','dragon'];opt.pet=P[(P.indexOf(opt.pet)+1)%3];applyOpt()}
 function uiPress(i){tb.idle=0;[()=>feed(),play,combo,()=>setLights(!lights),nextPet][i]()}
 function uiTap(x,y){
+ if(tb.want&&tb.k>.5&&x>=W-HND_W-8&&y>=barTop()-HND_H-4&&y<barTop()){tb.want=false;return true}
  if(tb.want&&tb.k>.5&&y>=barTop()){uiPress(clamp(Math.floor(x/(W/5)),0,4));return true}
  if(!tb.want&&x>=W-TAB_W-6&&y>=H-TAB_H-6){tb.want=true;tb.idle=0;return true}
  return false;
@@ -1551,10 +1553,11 @@ function uiText(s,x,y,c){g.n++;sx.fillStyle=g.css(c);sx.font='500 13px Inter,sys
 function drawToolbar(){
  const d=g.dim;g.dim=Math.max(d,.75);
  const bg=rgb(14,22,38),edge=rgb(60,84,120),ink=rgb(225,235,255);
- if(tb.k<.99&&!UI_BAR_ALWAYS){const k=1-tb.k,x=W-TAB_W-4,y=H-TAB_H-4+(TAB_H+6)*tb.k;
+ if(tb.k<.99){const k=1-tb.k,x=W-TAB_W-4,y=H-TAB_H-4+(TAB_H+6)*tb.k;
   g.fillRectA(x,y,TAB_W,TAB_H,bg,.7*k);const lc=rgbf([190,205,235],k);
   for(let i=0;i<3;i++)g.fillRect(x+9,y+6+i*5,TAB_W-18,2,lc)}
  if(tb.k>.01){const y0=barTop(),bw=W/5,tint=[[255,170,90],[120,225,255],[255,150,200],[200,190,255],[170,230,150]];
+  {const hx=W-HND_W-4,hy=y0-HND_H,ax=hx+HND_W/2,ay=hy+4;g.fillRectA(hx,hy,HND_W,HND_H,bg,.88);g.fillRect(hx,hy,HND_W,1,edge);g.fillRect(hx,hy,1,HND_H,edge);g.fillRect(hx+HND_W-1,hy,1,HND_H,edge);g.fillTriangle(ax-6,ay,ax+6,ay,ax,ay+6,rgb(190,205,235))}
   g.fillRectA(0,y0,W,BAR_H,bg,.88);g.fillRect(0,y0,W,1,edge);
   for(let i=0;i<5;i++){const cx=bw*i+bw/2,y=y0+15,c=rgbf(tint[i]);
    if(i)g.fillRect(bw*i,y0+8,1,BAR_H-16,edge);
