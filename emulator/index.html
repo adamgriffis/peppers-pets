@@ -749,6 +749,39 @@ function drawKelp(holo){
    if(j%3===0)g.fillCircle(bx,by,1.3,fl)}
  }
 }
+// ---------- moonlight (the tank's Gfx::moonGrade in gfx.cpp and drawMoon in draw.cpp) ----------
+// At lights out Pip's reef is lit by the moon, not a dimmed sun. Colours drain to silver-blue, darks sink to navy
+// and bright spots stay bright, so the baked light shafts read as moonbeams. The moon wobbles through the surface
+// above the shafts, glints flicker on the ripples, and a few plankton pulse blue-green in the water.
+const MOON_X=88,MOON_Y=3,MOON_R=12;
+let reefK=0,reefLast=0;
+const PLANK=Array.from({length:14},()=>({x:rnd(0,W),y:rnd(40,200),ph:rnd(0,TAU),sp:rnd(.4,1.1),vx:rnd(-.12,.12)}));
+const GLINT=Array.from({length:22},()=>({x:MOON_X+rnd(-1,1)*rnd(.15,1)*170,y:rnd(1,24),ph:rnd(0,TAU),sp:rnd(1.5,3.5)}));
+const moonOn=()=>!wolf()&&opt.dec&&opt.view!=='holo';
+function reefNightStep(){
+ const dt=Math.min(.1,Math.max(0,t-reefLast)),goal=lights?0:1;reefLast=t;
+ reefK+=(goal-reefK)*Math.min(1,dt*1.5);if(Math.abs(goal-reefK)<.003)reefK=goal;
+}
+// integer maths so the tank can run the same pass over its RGB565 buffer
+function moonGrade(k){
+ g.n++;const id=sx.getImageData(0,0,W,H),d=id.data,ik=Math.round(k*256),nk=256-ik;
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],gg=d[i+1],b=d[i+2],L=(77*r+150*gg+29*b)>>8,br=66+((128*L)>>8);
+  const dr=L+(((r-L)*77)>>8),dg=L+(((gg-L)*77)>>8),db=L+(((b-L)*77)>>8);
+  const mr=(dr*141*br)>>16,mg=(dg*184*br)>>16,mb=Math.min(255,(db*br)>>8);
+  d[i]=(mr*ik+r*nk)>>8;d[i+1]=(mg*ik+gg*nk)>>8;d[i+2]=(mb*ik+b*nk)>>8}
+ sx.putImageData(id,0,0);
+}
+function drawMoon(k){
+ // halo, then the disc in rows that each sway a little, as seen through moving water
+ g.fillCircleA(MOON_X,MOON_Y,MOON_R*3.4,rgb(150,180,235),.07*k);g.fillCircleA(MOON_X,MOON_Y,MOON_R*2,rgb(180,205,250),.12*k);
+ for(let y=-MOON_R;y<=MOON_R;y++){const py=MOON_Y+y;if(py<0)continue;
+  const hw=Math.sqrt(MOON_R*MOON_R-y*y),sw=Math.sin(t*2.1+py*.7)*1.6+Math.sin(t*1.3-py*.3);
+  g.fillRectA(MOON_X-hw+sw-1,py,hw*2+2,1,rgb(200,218,250),.35*k);g.fillRectA(MOON_X-hw+sw,py,hw*2,1,rgb(236,242,255),Math.min(1,.35+hw/MOON_R)*.85*k)}
+ for(const p of GLINT){const v=Math.max(0,Math.sin(t*p.sp+p.ph))**4;if(v>.05){const x=p.x+Math.sin(t*.4+p.ph)*4;g.fillRectA(x,p.y,3+(p.y<10?1:0),1,rgb(225,236,255),Math.min(1,v*1.3)*k)}}
+ for(const p of PLANK){p.x=(p.x+p.vx+W)%W;const y=p.y+Math.sin(t*.3+p.ph)*6,v=Math.max(0,Math.sin(t*p.sp+p.ph))**3;
+  if(v>.05){g.fillCircleA(p.x,y,3,rgb(70,230,210),.22*v*k);g.fillRectA(p.x-.5,y-.5,2,2,rgb(190,255,240),v*k)}}
+}
 function drawReef(){
  const rv=opt.view==='holo'?'holo':'scr';
  if(REEF.ok[rv]){
@@ -1500,7 +1533,7 @@ function tickExtras(dt){
 }
 
 function draw(){
- g.n=0;g.dim=lights?1:(wolf()&&painted()?.9:.38);
+ g.n=0;reefNightStep();g.dim=lights||moonOn()?1:(wolf()&&painted()?.9:.38);
  g.fillScreen(0);
  if(!(wolf()&&painted()))for(const p of motes)g.drawPixel(p.x,wolf()?p.y*.8:p.y,wolf()?rgbf([200,210,255],p.b*.8):rgbf([70,110,170],p.b));
  if(isDragon())drawDesert();
@@ -1519,6 +1552,7 @@ function draw(){
  if(isDragon()){drawPoolBack();drawDragon();drawPoolFront()}else if(wolf()){drawWolf();drawRope();for(const b of toys)if(b.ball&&b.held!=null)drawBall(b);if(painted())drawForeGrass()}else{const jb=jar&&jar.ph!=='inside'&&jar.ph!=='squeeze'&&jar.ph!=='leave';if(jb)drawJar();drawOcto();if(!jb)drawJar();camoVeil()} // in front of the jar while working on it, behind the glass once inside
  for(const k of ink)g.fillCircle(k.x,k.y,k.r,rgbf([70,50,120],k.l));
  for(const b of bubbles)g.drawCircle(b.x,b.y,b.r,rgb(140,200,255));
+ if(moonOn()){if(reefK>.003){moonGrade(reefK);drawMoon(reefK)}if(!lights)g.dim=.38} // moonlight, then the rest dims as before
  for(const h of hearts)heart(h.x,h.y,rgbf([255,90,160],Math.min(1,h.l*1.4)));
  for(const s of sparks){const c=rgbf(s.c,s.l);g.drawPixel(s.x,s.y,c);g.drawPixel(s.x+1,s.y,c);g.drawPixel(s.x,s.y+1,c)}
  for(const z of zs){const s=4+(1-z.l)*4,c=rgbf([170,180,255],z.l);g.drawLine(z.x,z.y,z.x+s,z.y,c);g.drawLine(z.x+s,z.y,z.x,z.y+s,c);g.drawLine(z.x,z.y+s,z.x+s,z.y+s,c)}

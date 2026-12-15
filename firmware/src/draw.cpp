@@ -110,6 +110,48 @@ static void drawReef() {
   if (!holo) for (auto& p : motes) g.fillCircleA(p.x, p.y, 1, rgb(190, 230, 255), p.b * .7f);
 }
 
+// ---------- moonlight (drawMoon / moonGrade in the emulator) ----------
+// At lights out the reef is lit by the moon, not a dimmed sun: Gfx::moonGrade drains the colours to silver-blue,
+// so the baked light shafts read as moonbeams. The moon wobbles through the surface above them, glints flicker
+// on the ripples, and a few plankton pulse blue-green in the water.
+#define MOON_X 88
+#define MOON_Y 3
+#define MOON_R 12
+static float reefK = 0, reefLast = 0;
+struct Plank { float x, y, ph, sp, vx; };
+struct Glint { float x, y, ph, sp; };
+static Plank PLANK[14];
+static Glint GLINT[22];
+static bool moonReady = false;
+static bool moonOn() { return !wolfLike() && !holo; }
+static void reefNightStep() {
+  if (!moonReady) {
+    for (auto& p : PLANK) p = {rnd(0, W), rnd(40, 200), rnd(0, TAU), rnd(.4f, 1.1f), rnd(-.12f, .12f)};
+    for (auto& p : GLINT) p = {MOON_X + rnd(-1, 1) * rnd(.15f, 1) * 170, rnd(1, 24), rnd(0, TAU), rnd(1.5f, 3.5f)};
+    moonReady = true;
+  }
+  float dt = min(.1f, max(0.f, t - reefLast)), goal = lights ? 0 : 1; reefLast = t;
+  reefK += (goal - reefK) * min(1.f, dt * 1.5f); if (fabsf(goal - reefK) < .003f) reefK = goal;
+}
+static void drawMoon(float k) {
+  g.fillCircleA(MOON_X, MOON_Y, MOON_R * 3.4f, rgb(150, 180, 235), .07f * k); g.fillCircleA(MOON_X, MOON_Y, MOON_R * 2, rgb(180, 205, 250), .12f * k);
+  for (int y = -MOON_R; y <= MOON_R; y++) {
+    int py = MOON_Y + y; if (py < 0) continue;
+    float hw = sqrtf(MOON_R * MOON_R - y * y), sw = sinf(t * 2.1f + py * .7f) * 1.6f + sinf(t * 1.3f - py * .3f);
+    g.fillRectA(MOON_X - hw + sw - 1, py, hw * 2 + 2, 1, rgb(200, 218, 250), .35f * k);
+    g.fillRectA(MOON_X - hw + sw, py, hw * 2, 1, rgb(236, 242, 255), min(1.f, .35f + hw / MOON_R) * .85f * k);
+  }
+  for (auto& p : GLINT) {
+    float v = powf(max(0.f, sinf(t * p.sp + p.ph)), 4);
+    if (v > .05f) g.fillRectA(p.x + sinf(t * .4f + p.ph) * 4, p.y, 3 + (p.y < 10 ? 1 : 0), 1, rgb(225, 236, 255), min(1.f, v * 1.3f) * k);
+  }
+  for (auto& p : PLANK) {
+    p.x = fmodf(p.x + p.vx + W, W);
+    float y = p.y + sinf(t * .3f + p.ph) * 6, v = powf(max(0.f, sinf(t * p.sp + p.ph)), 3);
+    if (v > .05f) { g.fillCircleA(p.x, y, 3, rgb(70, 230, 210), .22f * v * k); g.fillRectA(p.x - .5f, y - .5f, 2, 2, rgb(190, 255, 240), v * k); }
+  }
+}
+
 // ---------- octopus arms (tip-led FABRIK chains) ----------
 #define NJ 16
 #define SL 3.0f
@@ -798,7 +840,7 @@ void draw() {
   static bool init = false;
   if (!init) { ambientInit(); octoTablesInit(); desertInit(); init = true; }
   static float lastT = 0; float f = (t - lastT) * 30; lastT = t; stepMotes(f);
-  g.n = 0; g.dim = lights ? 1 : (wolfLike() ? .9f : .38f);
+  g.n = 0; reefNightStep(); g.dim = lights || moonOn() ? 1 : (wolfLike() ? .9f : .38f);
   g.fillScreen(0);
   if (!wolfLike()) for (auto& p : motes) g.drawPixel(p.x, p.y, rgbf({70, 110, 170}, p.b));
   if (isDragon()) drawDesert();
@@ -826,6 +868,7 @@ void draw() {
   }
   for (int i = 0; i < ink.n; i++) g.fillCircle(ink[i].x, ink[i].y, ink[i].r, rgbf({70, 50, 120}, ink[i].l));
   for (int i = 0; i < bubbles.n; i++) g.drawCircle(bubbles[i].x, bubbles[i].y, bubbles[i].r, rgb(140, 200, 255));
+  if (moonOn()) { if (reefK > .003f) { g.moonGrade(reefK); drawMoon(reefK); } if (!lights) g.dim = .38f; }  // moonlight, then the rest dims as before
   // hearts fade by darkening, which reads as a fade on the black hologram art; on the bright screen art they just vanish
   for (int i = 0; i < hearts.n; i++) if (holo || hearts[i].l > .3f) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, holo ? min(1.f, hearts[i].l * 1.4f) : 1));
   for (int i = 0; i < sparks.n; i++) { Spark& s = sparks[i]; uint16_t c = rgbf(s.c, s.l); g.drawPixel(s.x, s.y, c); g.drawPixel(s.x + 1, s.y, c); g.drawPixel(s.x, s.y + 1, c); }

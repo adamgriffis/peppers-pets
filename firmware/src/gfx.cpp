@@ -169,3 +169,23 @@ void Gfx::veil(const uint16_t* img, float cx, float cy, float rx, float ry, floa
       *d = sw(blend565(sw(*d), scale565(img[py * SCR_W + px], dim), a));
     }
 }
+
+// Same integer maths as moonGrade() in the emulator, on 8-bit values unpacked from RGB565.
+void Gfx::moonGrade(float k) {
+  n++;
+  uint16_t* buf = (uint16_t*)s->getBuffer();
+  int ik = (int)(k * 256 + .5f), nk = 256 - ik;
+  uint16_t lastIn = 0, lastOut = sw(0);  // flat runs are common, so remember the last pixel
+  bool have = false;
+  for (int i = 0; i < SCR_W * SCR_H; i++) {
+    uint16_t v = buf[i];
+    if (have && v == lastIn) { buf[i] = lastOut; continue; }
+    uint16_t c = sw(v);
+    int r = (c >> 8) & 248, gg = (c >> 3) & 252, b = (c << 3) & 248;
+    int L = (77 * r + 150 * gg + 29 * b) >> 8, br = 66 + ((128 * L) >> 8);
+    int dr = L + (((r - L) * 77) >> 8), dg = L + (((gg - L) * 77) >> 8), db = L + (((b - L) * 77) >> 8);
+    int mr = (dr * 141 * br) >> 16, mg = (dg * 184 * br) >> 16, mb = min(255, (db * br) >> 8);
+    uint16_t o = sw(rgb((mr * ik + r * nk) >> 8, (mg * ik + gg * nk) >> 8, (mb * ik + b * nk) >> 8));
+    buf[i] = o; lastIn = v; lastOut = o; have = true;
+  }
+}

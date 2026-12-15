@@ -46,6 +46,8 @@ struct Gfx {
   void pushBG(const uint16_t* img, int iw, float x, float a = 1);
   // one sprite-sheet frame (fs x fs, 0 = transparent), optionally mirrored
   void pushFrame(const uint16_t* img, int fs, float x, float y, bool flip);
+  // moonlight grade over the whole buffer, mixed in by k: colours drain to silver-blue, darks sink, highlights stay
+  void moonGrade(float k);
   // blend img over an ellipse (the octopus camouflage veil)
   void veil(const uint16_t* img, float cx, float cy, float rx, float ry, float a);
 };
