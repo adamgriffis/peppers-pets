@@ -284,19 +284,31 @@ void loop() {
   netTick();
   alarmLoop();
 #if TOUCH_ENABLED
-  // Count a tap only after the touch has held for 40 ms and keep 300 ms between taps,
-  // so single-sample glitches from the touch controller do not drop food.
-  static uint32_t touchSince = 0, lastTap = 0;
-  int32_t tx, ty;
-  bool touch = lcd->getTouch(&tx, &ty);
+  // One finger: the toolbar, the pet (stroke) or the scene (food). Two fingers: Play.
+  // A touch counts only after it has held for 40 ms, with 300 ms between taps, so single-sample
+  // glitches from the touch controller do not drop food. A one-finger tap waits TWO_FINGER_WAIT_MS
+  // (or until the finger lifts) in case a second finger lands just after the first.
+  static uint32_t touchSince = 0, lastTap = 0; static bool decided = false; static int32_t fx = 0, fy = 0;
+  lgfx::touch_point_t tp[2];
+  int n = lcd->getTouch(tp, 2);
+  bool touch = n > 0;
   uint32_t ms = millis();
-  if (touch && !touching) touchSince = ms;
-  if (touch && touchSince && ms - touchSince >= 40 && ms - lastTap >= 300) {
-    Serial.printf("Tap at %d,%d\n", (int)tx, (int)ty);
+  if (touch && !touching) { touchSince = ms; decided = false; fx = tp[0].x; fy = tp[0].y; }
+  auto oneTap = [&] {
+    Serial.printf("Tap at %d,%d\n", (int)fx, (int)fy);
     if (ringing) stopAlarm(true);       // any tap stops the alarm, and does nothing else
-    else if (!uiTap(tx, ty)) tapAt(tx, ty);
-    lastTap = ms; touchSince = 0;
+    else if (!uiTap(fx, fy)) tapAt(fx, fy);
+    decided = true; lastTap = ms;
+  };
+  if (touch && !decided && ms - lastTap >= 300) {
+    uint32_t held = ms - touchSince;
+    if (n >= 2 && held >= 40) {
+      Serial.println("Two-finger tap");
+      if (ringing) stopAlarm(true); else actPlay();
+      decided = true; lastTap = ms;
+    } else if (held >= TWO_FINGER_WAIT_MS) oneTap();
   }
+  if (!touch && touching && !decided && ms - touchSince >= 40 && ms - lastTap >= 300) oneTap();  // a quick tap
   touching = touch;
 #endif
   uint32_t now = micros();

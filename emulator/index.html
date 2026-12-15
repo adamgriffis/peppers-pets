@@ -23,8 +23,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding-blo
 #stage::after{content:"";position:absolute;inset:auto 0 0;height:28%;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #dev{display:flex;flex-direction:column;align-items:center;gap:12px;z-index:1}
-.bez{padding:14px 14px 18px;background:linear-gradient(#1b2433,#0f1520);border-radius:20px;box-shadow:0 0 0 1px #2a3850,0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
-#scr{background:#000;border-radius:3px;cursor:pointer;box-shadow:0 0 0 2px #05070b}
+/* the desk stand around the screen: sizes in proportion to desk_case.scad (front plate 96.2 x 62 mm, screen 57.6 x 43.2 mm) */
+#dev{--cw:640px}
+.bez{position:relative;padding:calc(var(--cw)*.163) calc(var(--cw)*.335);background:linear-gradient(170deg,#3a3e45,#26292e 55%,#1d1f23);border-radius:calc(var(--cw)*.035);box-shadow:0 0 0 1px #4a4f57,inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.4),0 calc(var(--cw)*.05) calc(var(--cw)*.09) rgba(0,0,0,.65)}
+.bez::before{content:"";position:absolute;left:2.5%;right:2.5%;bottom:100%;height:calc(var(--cw)*.09);background:linear-gradient(#24272c,#40444b);clip-path:polygon(4% 0,96% 0,100% 100%,0 100%);border-radius:3px 3px 0 0}
+.bez::after{content:"";position:absolute;left:100%;top:50%;width:calc(var(--cw)*.22);height:calc(var(--cw)*.05);margin-top:calc(var(--cw)*-.025);background:linear-gradient(90deg,#8d939b 0 28%,#2c2f34 28%);border-radius:0 6px 6px 0;opacity:.9}
+.desk{width:calc(var(--cw)*2.1);height:calc(var(--cw)*.04);margin-top:calc(var(--cw)*-.03);background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);pointer-events:none}
+#scr{border-radius:2px;box-shadow:0 0 0 2px #050608}
+#scr{background:#000;cursor:pointer;touch-action:none}
 .hw{display:flex;gap:18px}
 .hb{width:48px;height:48px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#3b4a63,#1a2232);color:var(--mu);font:600 13px Inter,sans-serif;box-shadow:0 4px 0 #0a0f18,0 6px 14px rgba(0,0,0,.5);cursor:pointer}
 .hb:active{transform:translateY(3px);box-shadow:0 1px 0 #0a0f18}
@@ -116,7 +122,8 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <div id="room"><i class="wall"></i><i class="halo"></i><i class="desk"></i><i class="pool"></i><i class="shine"></i></div>
  <div id="dev">
   <div class="bez"><canvas id="scr" width="320" height="240" aria-label="Pet screen. Tap the octopus to pet it, tap the water to drop food."></canvas></div>
-    <div class="cap" id="cap">ESP32-S3 · 2.8in IPS touch · 320×240</div>
+  <div class="desk"></div>
+    <div class="cap" id="cap">Desk stand · ESP32-S3 · 2.8in touch screen · 320×240</div>
  </div>
  <div id="tank">
   <div class="cube" id="cube">
@@ -128,7 +135,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
    <div class="f fr"></div>
   </div>
  </div>
- <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks. The bar along the bottom has Feed, Play, Treat, Lights and Next pet. Tap its arrow to collapse it, and the corner tab to bring it back.</div>
+ <div id="tip">Tap the octopus to pet it. Tap the water to drop a pellet. Poke it too fast and it inks.</div>
 </div>
 </div>
 <aside>
@@ -191,7 +198,7 @@ pre{background:#060b14;border:1px solid var(--ln);border-radius:12px;padding:14p
  <li><b>The SPI push sets the frame rate, not the drawing.</b> Around 200 to 300 primitives a frame is light work for a 240 MHz S3. Pushing 150 KB to the panel is the cost, so 30 fps is the safe target.</li>
  <li><b>Pick the board for the framebuffer.</b> An ESP32-S3 with PSRAM holds a full 16-bit sprite easily. A classic CYD (no PSRAM) often can't allocate 150 KB in one block, so use an 8-bit sprite or draw in two 120-row bands.</li>
  <li><b>No mirroring.</b> The screen faces you on a desk stand, so the firmware draws the picture the right way round (setRotation 1).</li>
- <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, and a bar along the bottom has Feed, Play, Treat, Lights and Next pet.</li>
+ <li><b>Touch is the input.</b> The FT6336 touch panel reports taps. A tap on the pet strokes it, a tap on the scene drops food, a two-finger tap plays, and a bar along the bottom has Feed, Play, Treat, Lights and Next pet.</li>
  <li><b>A second pet costs little.</b> The grey wolf shares the stats, actions, particles and drawing calls. Its body is a few smooth outlines (spline torso and head, tapered limb strokes) with one shared outline, posed by a small skeleton: trot, sit, lie, howl. It walks a ground line and jumps for the ball instead of jet swimming.</li>
  <li><b>Pet logic is tiny.</b> Three stats and a mode. Save them with Preferences (NVS) every minute and apply the elapsed decay at boot, as this page does with your browser storage.</li>
 </ul>
@@ -474,9 +481,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.repeat)return;co
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYA[k])release(KEYA[k])});
 
 let taps=[];
-function tap(e){
- const c=e.currentTarget,r=c.getBoundingClientRect();
- const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+function tap(x,y){
  if(alarm.on){stopAlarm(true);return} // any tap stops the alarm, and does nothing else
  if(uiTap(x,y))return;
  const cx=wolf()?O.x+O.dir*8:O.x,cy=wolf()?GY-36-O.jy:O.y+4;
@@ -497,7 +502,20 @@ function tap(e){
   }
  }else if(y<225)feed(x);
 }
-scr.addEventListener('pointerdown',tap);hc.addEventListener('pointerdown',tap);
+// One finger taps the toolbar, the pet or the scene. Two fingers: Play (a right-click does the same with a mouse).
+// A one-finger tap waits 120 ms in case a second finger lands just after the first, as on the tank.
+const TWO_FINGER_WAIT_MS=120,ptrs=new Set();let pend=null,lastTwo=0;
+function twoTap(){const now=performance.now();if(now-lastTwo<300)return;lastTwo=now;if(alarm.on){stopAlarm(true);return}play()}
+function canvasXY(c,e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
+for(const c of [scr,hc]){
+ c.addEventListener('pointerdown',e=>{
+  if(e.button===2)return;
+  ptrs.add(e.pointerId);
+  if(ptrs.size>=2){if(pend){clearTimeout(pend);pend=null}twoTap();return}
+  const[x,y]=canvasXY(c,e);pend=setTimeout(()=>{pend=null;tap(x,y)},TWO_FINGER_WAIT_MS)});
+ for(const ev of ['pointerup','pointercancel','pointerleave'])c.addEventListener(ev,e=>ptrs.delete(e.pointerId));
+ c.addEventListener('contextmenu',e=>{e.preventDefault();twoTap()});
+}
 
 // ---------- simulation ----------
 function nearest(list){let b=null,bd=1e9;for(const p of list){const d=Math.hypot(p.x-O.x,p.y-O.y);if(d<bd){bd=d;b=p}}return b}
@@ -1592,16 +1610,16 @@ function layout(){
  if(opt.size==='px')cw='320px';
  else if(opt.size==='t24')cw='48.8mm';
  else if(opt.size==='t28')cw='56.9mm';
- else{const av=Math.min(w-64,(h-150)*4/3,960);cw=(av>=320?Math.floor(av/320)*320:Math.max(160,av))+'px'}
- scr.style.width=cw;
- $('cap').textContent=`ESP32-S3 · ${opt.size==='t28'?'2.8':'2.4'}in IPS · 320×240`;
+ else{const av=Math.min((w-60)/1.67*.8,(h-150)/1.25,640);cw=(av>=640?Math.floor(av/320)*320:Math.max(160,Math.floor(av)))+'px'}
+ scr.style.width=cw;$('dev').style.setProperty('--cw',cw);
+ $('cap').textContent=`Desk stand · ESP32-S3 · ${opt.size==='t24'?'2.4':'2.8'}in touch screen · 320×240`;
 }
 function setPet(){
  if(O.pet===opt.pet)return;
  O.pet=opt.pet;S=pets[opt.pet];
  for(const a of[food,toys,hearts,ink,sparks,bubbles,zs])a.length=0;crab=null;crabs.length=0;jar=null;rope=null;pool=null;$('crabBtn').style.display=wolf()?'none':'';$('comboBtn').textContent='Feed + Play: '+(isDragon()?'a paddling pool':wolf()?'tug of war':'drop a shrimp jar');
  Object.assign(O,{x:160,y:wolf()?GY-32:110,vx:0,vy:0,tx:160,ty:110,jy:0,jvy:0,idleT:0,timer:1,mode:lights?'idle':'sleep',restX:wolf()?84:250});
- $('nm').value=S.name;$('tip').textContent=TX[opt.pet].tip;$('msg').textContent=moodLine();
+ $('nm').value=S.name;$('tip').textContent=TX[opt.pet].tip+' Tap with two fingers to play (right-click with a mouse).';$('msg').textContent=moodLine();
 }
 function applyOpt(){
  document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(opt[s.dataset.k]===b.dataset.v))));
