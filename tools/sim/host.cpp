@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
         fakeMs = f * 1000 / 30;
         if (f == 30 * 2 && !lt) actLights();
         if (f == 30 * 3 && !UI_BAR_ALWAYS) uiTap(SCR_W - 10, SCR_H - 10);
+        if (f == 30 * 3 && UI_BAR_ALWAYS && !lt && pk == 0) uiTap(SCR_W - 20, SCR_H - 55);  // collapse it once
         step(1 / 30.f); uiStep(1 / 30.f); draw();
         if (lt && f == 30 * 3 - 1) { char p[256]; snprintf(p, sizeof p, "%s/%s_tab.ppm", out.c_str(), pn[pk]); savePPM(spr, p); }
       }

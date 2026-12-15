@@ -2,7 +2,8 @@
 
 A touchscreen desk pet. The screen sits in a small desk stand, leaning back a little.
 Tap the pet to stroke it. Tap the scene to drop food. A bar along the bottom has
-five buttons: Feed, Play, Treat, Lights and Next pet.
+five buttons: Feed, Play, Treat, Lights and Next pet. Tap the small arrow on top of the
+bar to collapse it. Tap the tab in the bottom-right corner to bring it back.
 
 (It started as a Pepper's ghost "hologram" cube. The reflection was too faint, so the
 screen now faces you. Old saves from the cube switch to the desk view by themselves.)
@@ -155,14 +156,16 @@ The touch screen is the main control:
 |---|---|
 | The pet | Stroke it. Four fast taps startle it. |
 | The scene | Drop food where you tapped |
+| The arrow on top of the toolbar | Collapse the toolbar |
+| The tab in the bottom-right corner | Bring the toolbar back |
 | **Feed** on the toolbar | Drop food from the top |
 | **Play** on the toolbar | Play: a crab to hunt (Pip), a ball (Ash) or a fly (Spike) |
 | **Treat** on the toolbar | A surprise: a shrimp jar (Pip), a tug rope (Ash) or a paddling pool (Spike) |
 | **Lights** on the toolbar | Lights on or off. The icon is a sun when they are on and a moon when they are off. |
 | **Next pet** on the toolbar | Switch to the next pet |
 
-The toolbar always shows. To hide it, set `UI_BAR_ALWAYS` to `0` in `config.h`. Then a small
-tab in the bottom-right corner opens it, and it hides after 6 seconds (`UI_HIDE_S`).
+The toolbar starts open and stays open until you collapse it. Set `UI_BAR_ALWAYS` to `0` in
+`config.h` to start it collapsed and have it hide by itself after 6 seconds (`UI_HIDE_S`).
 
 Wired buttons still work, if you add them:
 

@@ -62,7 +62,7 @@
 #define TARGET_FPS 30
 
 // ---- Touch toolbar (ui.cpp) ----
-#define UI_BAR_ALWAYS 1   // 1 = the button bar always shows; 0 = a corner tab shows it for UI_HIDE_S seconds
+#define UI_BAR_ALWAYS 1   // 1 = the bar starts open and stays until its handle collapses it; 0 = it hides after UI_HIDE_S seconds
 #define UI_HIDE_S 6       // with UI_BAR_ALWAYS 0: seconds without a tap before the bar hides again
 
 // ---- WiFi, clock, weather and love notes (see net.cpp) ----
