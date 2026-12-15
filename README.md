@@ -1,7 +1,7 @@
 # Peppers Pets
 
 A touchscreen desk pet. The screen sits in a small desk stand, leaning back a little.
-Tap the pet to stroke it. Tap the scene to drop food. A bar along the bottom has
+Tap the pet to stroke it. Tap the scene to drop food. Tap with two fingers to play. A bar along the bottom has
 five buttons: Feed, Play, Treat, Lights and Next pet. Tap the small arrow on top of the
 bar to collapse it. Tap the tab in the bottom-right corner to bring it back.
 
@@ -155,6 +155,7 @@ The touch screen is the main control:
 | Tap | What happens |
 |---|---|
 | The pet | Stroke it. Four fast taps startle it. |
+| Anywhere, with two fingers | Play, the same as the **Play** button |
 | The scene | Drop food where you tapped |
 | The arrow on top of the toolbar | Collapse the toolbar |
 | The tab in the bottom-right corner | Bring the toolbar back |

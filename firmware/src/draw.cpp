@@ -463,6 +463,8 @@ static Poly toPoly(const Pt* p, int n) { Poly q; for (int i = 0; i < n; i++) q.a
 static void drawDesert() {
   float dt = min(.1f, max(0.f, t - dLast)); dLast = t; dk += ((lights ? 0 : 1) - dk) * min(1.f, dt * 1.5f);
   auto N = [&](Col a, Col b) { return rgbf(mix(a, b, dk)); };
+  // the painted desert (Codex art): day and night, crossfaded with the lights
+  if (!holo) { if (dk < .999f) g.pushBG(art.desertDay, 320, 0); if (dk > .001f) g.pushBG(art.desertNight, 320, 0, dk); return; }
   if (!holo) for (int i = 0; i < 18; i++) { float k = min(1.f, i / 14.f); g.fillRect(0, i * 10, W, 10, N(mix({70, 124, 190}, {240, 200, 150}, powf(k, 1.6f)), mix({6, 8, 24}, {34, 28, 54}, k))); }
   if (dk > .05f) for (auto& s : STARS) g.drawPixel(s[0], s[1], rgbf({230, 236, 255}, dk * s[2] * (.6f + .4f * sinf(t * 2 + s[3]))));
   if (dk < .95f) { float k = 1 - dk; g.fillCircleA(256, 46, 26, rgb(255, 230, 170), .12f * k); g.fillCircleA(256, 46, 16, rgb(255, 236, 190), .28f * k); g.fillCircleA(256, 46, 10, rgb(255, 250, 230), k); }
