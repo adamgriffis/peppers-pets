@@ -12,6 +12,7 @@ Outputs (little-endian RGB565, row by row):
   firmware/assets/reef_scr.bin, reef_holo.bin         320x240
   firmware/assets/forest_day.bin, forest_night.bin,
                   forest_holo.bin                     360x240
+  firmware/assets/desert_day.bin, desert_night.bin    320x240
   firmware/assets/wolf_sheet.bin                      N frames of 88x88, 0x0000 = transparent
   firmware/src/wolf_sheet.h                           frame table for the sheet
 """
@@ -51,7 +52,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, out in [("REEF_SRC", "reef_scr"), ("REEF_HOLO_SRC", "reef_holo"),
                       ("BG_DAY_SRC", "forest_day"), ("BG_NIGHT_SRC", "forest_night"),
-                      ("BG_HOLO_SRC", "forest_holo")]:
+                      ("BG_HOLO_SRC", "forest_holo"),
+                      ("DESERT_DAY_SRC", "desert_day"), ("DESERT_NIGHT_SRC", "desert_night")]:
         write_rgb565(grab(src, name), OUT / f"{out}.bin")
 
     # Wolf sheet: 4 rows (trot, sit, howl, sleep) of square frames facing right.

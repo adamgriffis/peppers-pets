@@ -9,6 +9,8 @@ struct Assets {
   const uint16_t* forestDay;   // 360x240
   const uint16_t* forestNight; // 360x240
   const uint16_t* forestHolo;  // 360x240
+  const uint16_t* desertDay;   // 320x240
+  const uint16_t* desertNight; // 320x240
   const uint16_t* wolfSheet;   // WOLF_FRAMES frames of WOLF_FRAME x WOLF_FRAME
 };
 extern Assets art;
