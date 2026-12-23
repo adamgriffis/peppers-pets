@@ -202,7 +202,8 @@ The firmware saves the pet's stats and all settings to flash every minute and af
 
 - `firmware/src/world.cpp`: stats, actions, and each pet's behaviour (`octoAI`, `wolfAI`, `dragonAI`).
 - `firmware/src/draw.cpp`: the scenes and the pets, drawn call for call as in the emulator.
-- `firmware/src/lit.cpp`: the lit bodies of Pip and Spike. It builds each body from tapered shapes as a height map, then lights and textures every pixel.
+- `firmware/src/toon.cpp`: the cartoon bodies of Pip and Spike. It melts tapered shapes into one part, then draws the part with an outline, flat colour and one band of shade.
+- `firmware/src/light.cpp`: the light ripples on the reef sand and the soft shadows on the ground.
 - `firmware/src/gfx.cpp`: the drawing layer. It has the same calls as the emulator's `g` object, and it draws into a full-screen 16-bit sprite in PSRAM. The sprite goes to the panel once per frame.
 - `firmware/src/display.h`: the LovyanGFX setup for the board (pins, panel, backlight, touch).
 - `firmware/assets/*.bin`: the painted backdrops and the wolf sprite sheet, as raw RGB565. `wolf_alpha.bin` holds the wolf's soft edges (4 bits per pixel). PlatformIO links them into flash.
