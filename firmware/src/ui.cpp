@@ -14,6 +14,7 @@ static bool want = UI_BAR_ALWAYS;
 static float idle = 0;                       // seconds since the last tap on the bar
 
 bool uiOpen() { return want; }
+int uiLift() { return (int)(36 * openK + .5f); }
 
 void uiStep(float dt) {
   if (want && !UI_BAR_ALWAYS) { idle += dt; if (idle > UI_HIDE_S) want = false; }

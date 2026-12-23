@@ -165,6 +165,8 @@ The touch screen is the main control:
 | **Lights** on the toolbar | Lights on or off. The icon is a sun when they are on and a moon when they are off. |
 | **Next pet** on the toolbar | Switch to the next pet |
 
+While the toolbar is open, the scene moves up so the bar covers only the ground.
+
 The toolbar starts open and stays open until you collapse it. Set `UI_BAR_ALWAYS` to `0` in
 `config.h` to start it collapsed and have it hide by itself after 6 seconds (`UI_HIDE_S`).
 
@@ -200,9 +202,10 @@ The firmware saves the pet's stats and all settings to flash every minute and af
 
 - `firmware/src/world.cpp`: stats, actions, and each pet's behaviour (`octoAI`, `wolfAI`, `dragonAI`).
 - `firmware/src/draw.cpp`: the scenes and the pets, drawn call for call as in the emulator.
+- `firmware/src/lit.cpp`: the lit bodies of Pip and Spike. It builds each body from tapered shapes as a height map, then lights and textures every pixel.
 - `firmware/src/gfx.cpp`: the drawing layer. It has the same calls as the emulator's `g` object, and it draws into a full-screen 16-bit sprite in PSRAM. The sprite goes to the panel once per frame.
 - `firmware/src/display.h`: the LovyanGFX setup for the board (pins, panel, backlight, touch).
-- `firmware/assets/*.bin`: the painted backdrops and the wolf sprite sheet, as raw RGB565. PlatformIO links them into flash.
+- `firmware/assets/*.bin`: the painted backdrops and the wolf sprite sheet, as raw RGB565. `wolf_alpha.bin` holds the wolf's soft edges (4 bits per pixel). PlatformIO links them into flash.
 
 ### Update the art
 
@@ -212,6 +215,8 @@ The emulator is the source of the art. After you change an image in `emulator/in
 pip install pillow
 python tools/extract_assets.py
 ```
+
+The wolf sheet has 4 rows (trot, sit, howl, sleep) of up to 8 square frames.
 
 This rewrites `firmware/assets/*.bin` and `firmware/src/wolf_sheet.h`.
 

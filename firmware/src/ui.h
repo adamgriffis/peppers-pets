@@ -11,4 +11,6 @@ void uiStep(float dt);
 bool uiTap(float x, float y);
 void uiDraw();
 bool uiOpen();
+// While the bar is up the finished scene moves up by this many rows, so the bar covers only the ground (see draw()).
+int uiLift();
 void nextPet();  // in main.cpp (the sim has its own)

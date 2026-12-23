@@ -7,6 +7,7 @@
 #include "assets.h"
 #include "wolf_sheet.h"
 #include "ui.h"
+#include "lit.h"
 
 extern bool octoBedded();
 extern bool wolfBedded();
@@ -91,7 +92,7 @@ static void drawKelp(bool hol) {
       ws[j] = 2.6f - 1.6f * u;
     }
     float sh = hol ? 1.25f : k.d;
-    uint16_t st = rgbf({96, 84, 34}, sh), bl[2] = {rgbf({128, 118, 40}, sh), rgbf({150, 136, 52}, sh)}, fl = rgbf({170, 150, 70}, sh);
+    uint16_t st = rgbf({96, 84, 34}, sh), bl[2] = {rgbf({128, 118, 40}, sh), rgbf({150, 136, 52}, sh)}, fl = rgbf({190, 170, 84}, sh), rib = rgbf({166, 153, 66}, sh);
     g.fillPolygon(stroke(pts, ws, n + 1), st);
     for (int j = 2; j < n; j++) {
       float x = pts[j].x, y = pts[j].y, x2 = pts[j + 1].x, y2 = pts[j + 1].y, side = j % 2 ? 1 : -1;
@@ -100,13 +101,20 @@ static void drawKelp(bool hol) {
       g.fillPolygon(poly({{bx, by}, {bx + cx * L * .35f - cy * wd * side, by + cy * L * .35f + cx * wd * side},
                           {bx + cx * L * .75f - cy * wd * .8f * side, by + cy * L * .75f + cx * wd * .8f * side}, {bx + cx * L, by + cy * L},
                           {bx + cx * L * .5f + cy * .8f * side, by + cy * L * .5f - cx * .8f * side}}), bl[j % 2]);
+      g.drawLine(bx, by, bx + cx * L * .8f - cy * .9f * side, by + cy * L * .8f + cx * .9f * side, rib);
       if (j % 3 == 0) g.fillCircle(bx, by, 1.3f, fl);
     }
   }
 }
+static float reefK = 0, reefLast = 0;  // how far the reef has turned to night
+static void drawBubble(const Bubble& b) { g.fillCircleA(b.x, b.y, b.r, rgb(170, 225, 255), .2f); g.drawCircle(b.x, b.y, b.r, rgb(150, 212, 250)); g.drawPixel(b.x - b.r * .4f, b.y - b.r * .4f, rgb(240, 252, 255)); }
 static void drawReef() {
   g.pushBG(holo ? art.reefHolo : art.reefScr, 320, 0);
   drawKelp(holo);
+  if (!holo) {
+    sandLight(1 - reefK);
+    float hi = clampf((226 - O.y) / 190, 0, 1); groundShadow(O.x, 24 + 10 * hi, 7, .75f * (1 - hi * .75f) * (1 - reefK * .4f), [](float) { return 227.f; }, {30, 44, 58});
+  }
   if (!holo) for (auto& p : motes) g.fillCircleA(p.x, p.y, 1, rgb(190, 230, 255), p.b * .7f);
 }
 
@@ -117,7 +125,6 @@ static void drawReef() {
 #define MOON_X 88
 #define MOON_Y 3
 #define MOON_R 12
-static float reefK = 0, reefLast = 0;
 struct Plank { float x, y, ph, sp, vx; };
 struct Glint { float x, y, ph, sp; };
 static Plank PLANK[14];
@@ -134,16 +141,16 @@ static void reefNightStep() {
   reefK += (goal - reefK) * min(1.f, dt * 1.5f); if (fabsf(goal - reefK) < .003f) reefK = goal;
 }
 static void drawMoon(float k) {
-  g.fillCircleA(MOON_X, MOON_Y, MOON_R * 3.4f, rgb(150, 180, 235), .07f * k); g.fillCircleA(MOON_X, MOON_Y, MOON_R * 2, rgb(180, 205, 250), .12f * k);
+  for (int i = 0; i < 9; i++) g.fillCircleA(MOON_X, MOON_Y + g.lift, MOON_R * (4.4f - i * .38f), rgb(165, 192, 242), .026f * k);
   for (int y = -MOON_R; y <= MOON_R; y++) {
-    int py = MOON_Y + y; if (py < 0) continue;
-    float hw = sqrtf(MOON_R * MOON_R - y * y), sw = sinf(t * 2.1f + py * .7f) * 1.6f + sinf(t * 1.3f - py * .3f);
+    int py = MOON_Y + y + g.lift; if (py < 0) continue;
+    float hw = sqrtf(MOON_R * MOON_R - y * y), sw = sinf(t * 2.1f + py * .7f) * .9f + .6f * sinf(t * 1.3f - py * .3f);
     g.fillRectA(MOON_X - hw + sw - 1, py, hw * 2 + 2, 1, rgb(200, 218, 250), .35f * k);
     g.fillRectA(MOON_X - hw + sw, py, hw * 2, 1, rgb(236, 242, 255), min(1.f, .35f + hw / MOON_R) * .85f * k);
   }
   for (auto& p : GLINT) {
     float v = powf(max(0.f, sinf(t * p.sp + p.ph)), 4);
-    if (v > .05f) g.fillRectA(p.x + sinf(t * .4f + p.ph) * 4, p.y, 3 + (p.y < 10 ? 1 : 0), 1, rgb(225, 236, 255), min(1.f, v * 1.3f) * k);
+    if (v > .05f) g.fillRectA(p.x + sinf(t * .4f + p.ph) * 4, p.y + g.lift, 3 + (p.y < 10 ? 1 : 0), 1, rgb(225, 236, 255), min(1.f, v * 1.3f) * k);
   }
   for (auto& p : PLANK) {
     p.x = fmodf(p.x + p.vx + W, W);
@@ -278,49 +285,6 @@ static Col colAt(float d) {
 #define RIPPLE_HEAD .45f
 #define RIPPLE_TIP 1.5f
 static float mantleDelay(float u) { return clampf((33 - u) / 34, 0, 1) * RIPPLE_HEAD; }
-// The part of a polygon (in mantle coordinates) with ua <= x <= ub (Sutherland-Hodgman, two edges).
-static Poly clipU(const Poly& p, float ua, float ub) {
-  Poly a, b;
-  for (int i = 0; i < p.n; i++) {
-    int j = (i + 1) % p.n; float x0 = p.x[i], y0 = p.y[i], x1 = p.x[j], y1 = p.y[j];
-    bool in0 = x0 >= ua, in1 = x1 >= ua;
-    if (in0) a.add(x0, y0);
-    if (in0 != in1) { float k = (ua - x0) / (x1 - x0); a.add(ua, y0 + (y1 - y0) * k); }
-  }
-  for (int i = 0; i < a.n; i++) {
-    int j = (i + 1) % a.n; float x0 = a.x[i], y0 = a.y[i], x1 = a.x[j], y1 = a.y[j];
-    bool in0 = x0 <= ub, in1 = x1 <= ub;
-    if (in0) b.add(x0, y0);
-    if (in0 != in1) { float k = (ub - x0) / (x1 - x0); b.add(ub, y0 + (y1 - y0) * k); }
-  }
-  return b;
-}
-static void arm(int i, bool back, uint16_t suck, bool hasSuck) {
-  Arm& A = ARMS[i]; Pt* P = A.p; float cs = i < 4 ? 1 : -1; if (!A.init) return;
-  auto cj = [&](int j) { Col a = colAt(RIPPLE_HEAD + .15f + (float)j / NJ * (RIPPLE_TIP - RIPPLE_HEAD - .15f)); if (back) a = mix(a, {30, 10, 10}, .3f); return mix(a, mix(a, {214, 150, 120}, .35f), (float)j / NJ); };
-  // Smooth taper: one quad per segment with float widths and shared joint normals. (Circles
-  // were rounded to whole-pixel radii, so the arm looked even until it suddenly thinned.)
-  auto rad = [](int j) { return .55f + 3.75f * powf(1 - (float)j / NJ, 1.15f); };
-  float nx[NJ + 1], ny[NJ + 1];
-  for (int j = 0; j <= NJ; j++) {
-    Pt a = P[max(0, j - 1)], b = P[min(NJ, j + 1)]; float dx = b.x - a.x, dy = b.y - a.y, l = hypotf(dx, dy);
-    if (l == 0) l = 1; nx[j] = -dy / l; ny[j] = dx / l;
-  }
-  g.fillCircle(P[0].x, P[0].y, rad(0), rgbf(cj(0)));
-  for (int j = 1; j <= NJ; j++) {
-    float r0 = rad(j - 1), r1 = rad(j); Poly q;
-    q.add(P[j - 1].x + nx[j - 1] * r0, P[j - 1].y + ny[j - 1] * r0); q.add(P[j].x + nx[j] * r1, P[j].y + ny[j] * r1);
-    q.add(P[j].x - nx[j] * r1, P[j].y - ny[j] * r1); q.add(P[j - 1].x - nx[j - 1] * r0, P[j - 1].y - ny[j - 1] * r0);
-    g.fillPolygon(q, rgbf(cj(j)));
-  }
-  if (hasSuck) for (int j = 2; j < 12; j += 2) {
-    Pt a = P[j], b = P[j - 1]; float dx = (a.x - b.x) / SL, dy = (a.y - b.y) / SL, r = rad(j), ox = -dy * cs * r * .75f, oy = dx * cs * r * .75f;
-    if (j < 8) g.fillCircle(a.x + ox, a.y + oy, 1, suck); else g.drawPixel(a.x + ox, a.y + oy, suck);
-    if (j < 10) g.drawPixel(a.x + ox * .2f + dx * 1.5f, a.y + oy * .2f + dy * 1.5f, suck);
-  }
-}
-
-// ---------- crab ----------
 static const Pt CARA[10] = {{-12, 0}, {-11, -4}, {-7, -7}, {0, -8}, {7, -7}, {11, -4}, {12, 0}, {9, 3}, {0, 4.5f}, {-9, 3}};
 static void drawCrab(Crab& c) {
   float x = c.x, y = c.y;
@@ -357,81 +321,110 @@ static void drawCrab(Crab& c) {
 }
 
 // ---------- octopus ----------
-struct Blot { float u, v, r; bool l; };
-static Blot MOT[22]; static Pt PAP[12];
-static const Pt MANTLE[11] = {{-1, -9}, {7, -11.5f}, {16, -12.5f}, {25, -10.5f}, {31, -5}, {33, 1}, {30, 7}, {22, 11.5f}, {12, 12}, {4, 10.5f}, {-1, 8}};
-static void octoTablesInit() {
-  for (int n = 0; n < 22; n++) MOT[n] = {(float)(4 + ((n * 37) % 28)), (float)(((n * 53) % 21) - 10) * .9f, 1.2f + ((n * 29) % 10) / 5.f, n % 3 == 0};
-  for (int n = 0; n < 12; n++) PAP[n] = {(float)(6 + ((n * 41) % 24)), (float)(((n * 67) % 17) - 8) * .9f};
+static const float MANT[6][3] = {{-3, 0, 9}, {5, 0, 11}, {13, 0, 12.3f}, {20, .3f, 11.9f}, {26, .8f, 9.6f}, {31, 1.4f, 6}};  // centre line and radius along the mantle
+static const Light OLIGHT = {{.88f, .86f, .84f}, {.1f, .24f, .32f}, {.24f, .2f, .24f}, {.3f, .8f, 1}, .32f, .3f, .45f};
+// gold eyes with a dark ring, a slit pupil that stays level, and a wet glint
+static void octoEyes(const Pt* eyes, bool sl, Col ch, float qx = 1) {
+  bool sc = O.mode == M_STARTLED || O.mode == M_PANIC, hungry = S->full < 25 && !sl;
+  uint16_t hd = rgbf(ch, .3f), lid = rgbf(mix(ch, {250, 214, 184}, .12f), .86f);
+  for (int i = 0; i < 2; i++) {
+    float ex = eyes[i].x, ey = eyes[i].y;
+    if (sl || O.bl > 0) { g.fillEllipseS(ex, ey - .2f, 3.8f, 3, lid); g.fillEllipseS(ex, ey + .7f, 3.6f, .8f, hd); continue; }
+    float rx = (sc ? 4 : 3.5f) * min(1.f, qx + .2f), ry = sc ? 3.6f : 2.7f, lx = ex + O.lx * .8f, ly = ey + O.ly * .4f;
+    g.fillEllipseS(ex, ey + .2f, rx + .7f, ry + .6f, hd, .75f); g.fillEllipseS(ex, ey, rx, ry, rgb(178, 120, 40)); g.fillEllipseS(ex - .2f, ey + .7f, rx * .8f, ry * .6f, rgb(240, 196, 92));
+    g.fillEllipseS(lx, ly + .2f, sc ? 1.5f : rx * .7f, sc ? 1.4f : .95f, rgb(14, 8, 12));
+    if (!sc) g.fillEllipseS(ex, ey - ry - .1f, rx + .9f, 1.25f, lid);
+    g.fillEllipseS(ex - 1.4f, ey - 1, .85f, .75f, rgb(255, 255, 246), .95f);
+    if (hungry) g.fillEllipseS(ex, ey - 2.6f, rx + .8f, 1.7f, lid);
+  }
+}
+static float armRad(float j) { return .6f + 3.9f * powf(max(0.f, 1 - j / NJ), 1.12f); }
+// Arms carry the same patches as the body, and a row of pale suckers with dark centres along the underside.
+static void drawArm(int i, float z0, bool front, float m) {
+  Arm& A = ARMS[i]; if (!A.init) return;
+  Pt* P = A.p; float side = i < 4 ? 1 : -1, ar = 4;
+  auto cj = [&](int j) { Col a = colAt(RIPPLE_HEAD + .15f + (float)j / NJ * (RIPPLE_TIP - RIPPLE_HEAD - .15f)); if (z0 < 0) a = mix(a, {24, 20, 50}, .3f); return mix(a, mix(a, {214, 120, 110}, .3f), (float)j / NJ); };
+  auto skin = [&](Skin& s, float u, float v, float q) {
+    float n = nz2(u * 1.3f + side * 17, v * 1.3f + 9), d2 = 1 - clampf((n - .55f) * 6, 0, 1) * .42f * m; s.r *= d2; s.g *= d2; s.b *= d2; s.z = (n - .5f) * .9f;
+    float w = q * side;
+    if (front && w > 0) {
+      tint(s, {240, 196, 176}, clampf(w * 2.2f, 0, 1) * .34f);
+      if (ar > 1.7f) {
+        float e = ar > 2.8f ? 4 : 3.2f, a = (fmodf(u / e, 1) - .5f) * e, b2 = (w - .5f) * ar, dd = a * a + b2 * b2;
+        if (dd < 1.7f) { if (dd < .3f) tint(s, {90, 50, 60}, .3f); else tint(s, {250, 228, 212}, .62f); s.z += .4f; }
+      }
+    }
+  };
+  auto zz = [&](int k) { return z0 + (z0 < 0 ? 0 : min(k, 5) * .5f) - k * .12f; };
+  Col c0 = cj(0); float r0 = armRad(0);
+  for (int j = 1; j <= NJ; j++) {
+    Col c1 = cj(j); float r1 = armRad(j); ar = armRad(j - .5f);
+    cap({P[j - 1].x, P[j - 1].y, zz(j - 1), r0}, {P[j].x, P[j].y, zz(j), r1}, c0, c1, j < 4 ? 3 : .6f, skin, (j - 1) * SL, j * SL);
+    c0 = c1; r0 = r1;
+  }
 }
 static void drawOcto() {
   Col c = O.col; bool sl = octoBedded(); float x = O.x, y = O.y, m = O.mot;
   // offsets from the body centre, turned with the body (O.rot)
   float rc = cosf(O.rot), rs = sinf(O.rot), qx = 1 - .42f * O.qz, qy = 1 - .18f * O.qz;  // qx, qy: squeezed into the jar
   auto RP = [&](float dx, float dy) { return Pt{x + (dx * rc - dy * rs) * qx, y + (dx * rs + dy * rc) * qy}; };
-  uint16_t base = rgbf(c), shade = rgbf(c, .66f), deep = rgbf(c, .45f), lite = rgbf(mix(c, {236, 206, 180}, .4f));
-  uint16_t suck = rgbf(mix(c, {240, 214, 196}, .45f));
   float hid = O.mode == M_CAMO ? O.camoK : 0;
   float still = -PI / 2 + O.rot + .25f * (1 - hid) * sinf(t * .5f) - O.lean * .3f + (O.mode == M_CAMO && O.spot >= 0 ? O.camoK * 1.15f * (camo[O.spot].x > 160 ? 1 : -1) : 0);
   float df = fmodf((O.hd + PI) - still + PI * 3, TAU); if (df < 0) df += TAU; df -= PI; df = clampf(df, -.7f, .7f);
   O.ma += (df * O.sw - O.ma) * .15f; float ax = still + O.ma;
   float breathe = 1 + .06f * (1 - hid * .85f) * sinf(t * (sl ? 1.2f : 2.6f)), jet = 1 - .18f * max(0.f, sinf(O.pulse)) * O.sw;
-  Pt hp = RP(0, -3); float hx = hp.x, hy = hp.y, ca = cosf(ax), sa = sinf(ax);
-  auto M = [&](float u, float v) { float uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet; return Pt{hx + (ca * uu - sa * vv) * qx, hy + (sa * uu + ca * vv) * qy}; };
-  for (int i : {1, 3, 5, 7}) arm(i, true, 0, false);
-  Col ch = colAt(RIPPLE_HEAD); uint16_t hb = rgbf(ch), hs = rgbf(ch, .66f), hd = rgbf(ch, .45f), hl = rgbf(mix(ch, {236, 206, 180}, .4f));
-  // web between the arm bases
-  Pt web[10]; int wn = 0;
-  for (int i = 0; i < 8; i++) if (ARMS[i].init) web[wn++] = ARMS[i].p[4];
-  web[wn++] = RP(-9, 4); web[wn++] = RP(9, 4);
-  if (wn == 10) {
-    Pt wc = RP(0, 9); float an[10]; for (int i = 0; i < 10; i++) an[i] = atan2f(web[i].y - wc.y, web[i].x - wc.x);
-    for (int i = 1; i < 10; i++) for (int j = i; j > 0 && an[j - 1] > an[j]; j--) { std::swap(an[j - 1], an[j]); std::swap(web[j - 1], web[j]); }
-    Poly wp; for (auto& p : web) wp.add(p.x, p.y); g.fillPolygon(wp, rgbf(colAt(RIPPLE_HEAD + .1f), .66f));
+  Pt hp = RP(0, -3); float bend = clampf(O.ma * .35f + .12f * sinf(t * .7f) * (1 - hid), -.4f, .4f);
+  // the mantle bends a little toward its tip, so it trails like a soft sac
+  auto M = [&](float u, float v) {
+    float an = ax + bend * max(0.f, u) / 33, uu = u * (1 + (1 - jet) * .5f), vv = v * breathe * jet, ca = cosf(an), sa = sinf(an);
+    return Pt{hp.x + (ca * uu - sa * vv) * qx, hp.y + (sa * uu + ca * vv) * qy};
+  };
+  float calm = 1 - m * .35f;
+  // skin: dark and pale patches, fine speckle, and small raised papillae
+  auto skin = [&](Skin& s, float u, float v, float) {
+    float n = nz2(u * 1.35f + 7, v * 1.35f + 20), f = nz2(u * 3.1f + 31, v * 3.1f + 5), d2 = clampf((n - .52f) * 5, 0, 1) * .55f * m, lt = clampf((.38f - n) * 6, 0, 1) * .24f * m, sp = f > .66f ? 1 - .3f * m : 1;
+    tint(s, {248, 214, 184}, lt); s.r *= (1 - d2) * sp; s.g *= (1 - d2 * 1.12f) * sp; s.b *= (1 - d2 * 1.05f) * sp;
+    s.z = (f - .5f) * (1.1f + m) + (n - .5f) * 1.2f * calm;
+  };
+  litBegin(x, y);
+  for (int i : {1, 3, 5, 7}) drawArm(i, -9 - (i % 4), false, m);
+  // the web: thin skin stretched between neighbouring arms near their bases
+  Col wc = colAt(RIPPLE_HEAD + .1f); wc = {wc.r * .72f, wc.g * .72f, wc.b * .72f};
+  for (int i = 0; i < 7; i++) {
+    if (!ARMS[i].init || !ARMS[i + 1].init) continue;
+    Pt *A = ARMS[i].p, *B = ARMS[i + 1].p;
+    for (int j = 1; j < 6; j++) {
+      Pt a = A[j], b = B[j]; float d = hypotf(a.x - b.x, a.y - b.y); if (d > 17 || d < 1) continue;
+      float mx = (a.x + b.x) / 2 - (a.x - A[0].x + b.x - B[0].x) * .06f, my = (a.y + b.y) / 2 - (a.y - A[0].y + b.y - B[0].y) * .06f, r = 2.3f - j * .12f;
+      cap({a.x, a.y, -7, r}, {mx, my, -8, r * .8f}, wc, wc, 3); cap({mx, my, -8, r * .8f}, {b.x, b.y, -7, r}, wc, wc, 3);
+    }
   }
-  // The mantle is filled in bands along its length, each in the colour of a moment ago,
-  // so a colour change starts at the mantle tip (u = 33) and sweeps toward the head.
-  Poly mo = spl(MANTLE, 11);
-  Pt mi[11]; for (int i = 0; i < 11; i++) mi[i] = {MANTLE[i].x * .94f + 1, MANTLE[i].y * .82f - 1.4f};
-  Poly mp = spl(mi, 11);
-  const int NB = 7; const float U0 = -2, U1 = 34;
-  for (int pass = 0; pass < 2; pass++) for (int b = 0; b < NB; b++) {
-    float ua = U0 + (U1 - U0) * b / NB, ub = U0 + (U1 - U0) * (b + 1) / NB + .6f;  // slight overlap, no seams
-    Poly band = clipU(pass ? mp : mo, ua, ub); if (band.n < 3) continue;
-    for (int i = 0; i < band.n; i++) { Pt q = M(band.x[i], band.y[i]); band.x[i] = q.x; band.y[i] = q.y; }
-    Col cb = colAt(mantleDelay((ua + ub) / 2));
-    g.fillPolygon(band, pass ? rgbf(cb) : rgbf(cb, .66f));
+  // mantle: each band takes the colour of a moment ago, so a colour change starts at the tip and sweeps to the head
+  float sq = breathe * jet * min(1.f, qx + .1f);
+  for (int b = 5; b > 0; b--) {
+    const float *n0 = MANT[b - 1], *n1 = MANT[b]; Pt p = M(n0[0], n0[1]), q = M(n1[0], n1[1]);
+    cap({p.x, p.y, 0, n0[2] * sq}, {q.x, q.y, 0, n1[2] * sq}, colAt(mantleDelay(n0[0])), colAt(mantleDelay(n1[0])), 2.5f, skin, n0[0], n1[0]);
   }
-  for (auto& b : MOT) { Pt q = M(b.u, b.v); Col cb = colAt(mantleDelay(b.u)); g.fillCircle(q.x, q.y, b.r, b.l ? rgbf(mix(cb, {236, 206, 180}, .45f * m)) : rgbf(cb, 1 - .4f * m)); }
-  if (O.mode == M_STALK || O.mode == M_POUNCE) { float u = fmodf(t * 40, 40) - 4; for (float v : {-8.f, -3.f, 2.f, 7.f}) { Pt q = M(u, v); g.fillCircle(q.x, q.y, 2.5f, deep); } }
-  for (auto& p : PAP) { Pt q = M(p.x, p.y); g.drawPixel(q.x, q.y, lite); g.drawPixel(q.x, q.y + 1, deep); }
-  { Pt q = M(18, -6); g.fillEllipse(q.x, q.y, 2, 1, lite); }
-  // head with raised eye bumps and the siphon
-  { Pt a = RP(0, 3), b = RP(0, 2); g.fillEllipse(a.x, a.y, 11 * qx, 8 * qy, hs); g.fillEllipse(b.x, b.y, 10 * qx, 6.5f * qy, hb); }
-  float sd = O.lx >= 0 ? 1 : -1; { Pt a = RP(sd * 11, 6), b = RP(sd * 12, 6); g.fillEllipse(a.x, a.y, 3, 2, hd); g.fillEllipse(b.x, b.y, 1.5f, 1, hs); }
-  bool sc = O.mode == M_STARTLED || O.mode == M_PANIC, hungry = S->full < 25 && !sl;
-  for (int s = -1; s <= 1; s += 2) {
-    Pt ep = RP(s * 8, -1); float ex = ep.x, ey = ep.y;
-    g.fillEllipse(ex, ey - 1, 5.5f * qx, 5 * qy, hb); g.fillEllipse(ex, ey - 3, 4 * qx, 2, hl);
-    if (sl || O.bl > 0) { g.drawLine(ex - 3, ey, ex + 3, ey, hd); continue; }
-    g.fillEllipse(ex, ey, sc ? 4.2f : 3.6f, sc ? 3.6f : 3, rgb(212, 168, 72));
-    float pw = sc ? 2 : 4.5f, ph2 = sc ? 1 : 1.6f; g.fillRect(ex - pw / 2 + O.lx * .8f, ey - ph2 / 2, pw, ph2, rgb(12, 8, 8));
-    g.drawPixel(ex - 1.5f, ey - 1.5f, rgb(250, 240, 210));
-    if (hungry) g.fillRect(ex - 4, ey - 4, 9, 2, hb);
+  if (O.mode == M_STALK || O.mode == M_POUNCE) {  // the dark band that passes over a hunting octopus
+    float u = fmodf(t * 40, 40) - 4; Col dp{c.r * .42f, c.g * .42f, c.b * .42f};
+    if (u > 0 && u < 31) for (float v : {-8.f, -3.f, 2.f, 7.f}) { Pt q = M(u, v); ball(q.x, q.y, 11.5f - fabsf(v) * .4f, 2.6f, dp, 3, NoSkin()); }
   }
-  for (int i : {0, 2, 4, 6}) arm(i, false, suck, true);
+  // head, siphon and raised eyes
+  Col ch = colAt(RIPPLE_HEAD), lt = mix(ch, {250, 214, 184}, .22f); float sd = O.lx >= 0 ? 1 : -1;
+  { Pt a = RP(0, -3), b = RP(0, 6); cap({a.x, a.y, 1, 9.4f * qx}, {b.x, b.y, 1.5f, 9 * qx}, ch, ch, 4, skin, 60, 69); }
+  { Pt a = RP(sd * 8, 6), b = RP(sd * 13, 9); cap({a.x, a.y, 3, 2.8f}, {b.x, b.y, 3, 2}, ch, mix(ch, {60, 30, 40}, .45f), 2); }
+  Pt eyes[2] = {RP(-7.6f, -1), RP(7.6f, -1)};
+  for (auto& e : eyes) ball(e.x, e.y - .5f, 6.5f, 5 * min(1.f, qx + .15f), lt, 3, skin);
+  for (int i : {0, 2, 4, 6}) drawArm(i, 4 + (i % 3), true, m);
+  Light L = OLIGHT; if (holo) { L.sky = {.24f, .3f, .36f}; L.caust = 0; } else if (reefK > .5f) L.caust = 0;
+  litEnd(L);
+  octoEyes(eyes, sl, ch, qx);
 }
 // while hiding, the backdrop is blended back over Pip; only the eyes stay on top
 static void camoVeil() {
   if (O.mode != M_CAMO || !(O.camoK > .02f)) return;
-  float x = O.x, y = O.y, k = O.camoK;
-  g.veil(holo ? art.reefHolo : art.reefScr, x, y + 4, 36, 42, .65f * k);
-  uint16_t hd = rgbf(O.col, .45f);
-  for (int s = -1; s <= 1; s += 2) {
-    float ex = x + s * 8, ey = y - 1;
-    if (O.bl > 0) { g.drawLine(ex - 3, ey, ex + 3, ey, hd); continue; }
-    g.fillEllipse(ex, ey, 3.6f, 3, rgb(212, 168, 72)); g.fillRect(ex - 2.25f + O.lx * .8f, ey - .8f, 4.5f, 1.6f, rgb(12, 8, 8)); g.drawPixel(ex - 1.5f, ey - 1.5f, rgb(250, 240, 210));
-  }
+  g.veil(holo ? art.reefHolo : art.reefScr, O.x, O.y + 4, 36, 42, .65f * O.camoK);
+  Pt e[2] = {{O.x - 7.6f, O.y - 1}, {O.x + 7.6f, O.y - 1}}; octoEyes(e, false, O.col);
 }
 
 // ---------- forest and wolf ----------
@@ -444,9 +437,9 @@ static void drawPaintedForest() {
   if (holo) {
     g.pushBG(art.forestHolo, 360, bx, 1 - .5f * nightK);
     if (nightK > .05f) {
-      float mx = 236 - camX() * .4f;
-      g.fillCircleA(mx, 34, 15, rgb(200, 215, 255), .18f * nightK); g.fillCircleA(mx, 34, 11, rgb(250, 248, 226), .95f * nightK);
-      g.fillCircleA(mx - 3, 31, 2.5f, rgb(214, 212, 196), .8f * nightK); g.fillCircleA(mx + 4, 38, 1.8f, rgb(214, 212, 196), .8f * nightK);
+      float mx = 236 - camX() * .4f, my = 34 + g.lift;
+      g.fillCircleA(mx, my, 15, rgb(200, 215, 255), .18f * nightK); g.fillCircleA(mx, my, 11, rgb(250, 248, 226), .95f * nightK);
+      g.fillCircleA(mx - 3, my - 3, 2.5f, rgb(214, 212, 196), .8f * nightK); g.fillCircleA(mx + 4, my + 4, 1.8f, rgb(214, 212, 196), .8f * nightK);
     }
   } else {
     if (nightK < .999f) g.pushBG(art.forestDay, 360, bx);
@@ -473,19 +466,38 @@ static void drawForeGrass() {
 // mouth points measured from each row of the sheet (trot, sit, howl, sleep)
 static const float MOUTH[4][2] = {{42, -30}, {39, -34}, {40, -38}, {38, -20}};
 void wolfMouth(float& mx, float& my) { mx = O.x + O.dir * MOUTH[O.wrow][0]; my = GY - O.jy + MOUTH[O.wrow][1]; }
-static void drawBall(const Toy& b) { g.fillCircle(b.x, b.y, b.r, rgb(200, 240, 80)); g.drawLine(b.x - 3, b.y - 1, b.x + 3, b.y + 1, rgb(250, 255, 230)); }
-static const uint8_t SIT_SEQ[12] = {0, 0, 0, 1, 1, 0, 0, 2, 2, 0, 0, 3};
+static float groundLine(float) { return GY; }
+static void drawBall(const Toy& b) {
+  float k = 1 - .45f * nightK, a = b.x * .16f;
+  if (!b.held && !holo) groundShadow(b.x, 6, 3, .7f * clampf(1 - (GY - b.y) / 90, .15f, 1), groundLine, {20, 34, 18});
+  g.fillEllipseS(b.x, b.y, 4.3f, 4.3f, rgbf({122, 158, 30}, k)); g.fillEllipseS(b.x - .4f, b.y - .5f, 3.6f, 3.6f, rgbf({188, 226, 62}, k)); g.fillEllipseS(b.x - 1, b.y - 1.2f, 2, 1.9f, rgbf({226, 250, 128}, k));
+  for (int i = -2; i <= 2; i++) g.fillEllipseS(b.x + cosf(a) * i * 1.4f - sinf(a) * i * i * .35f, b.y + sinf(a) * i * 1.4f + cosf(a) * i * i * .35f, .6f, .6f, rgbf({250, 255, 236}, k), .85f);
+}
+static void drawMeat(const Food& p, float k) {
+  float x = p.x, y = p.y - 1;
+  if (!holo) groundShadow(x + 1, 8, 3, .6f * clampf(1 - (GY - p.y) / 90, .15f, 1), groundLine, {20, 34, 18});
+  for (float q : {-1.4f, 1.4f}) g.fillEllipseS(x + 8, y + q, 1.6f, 1.5f, rgbf({240, 230, 210}, k));
+  g.fillEllipseS(x + 5.5f, y, 2.6f, 1.1f, rgbf({224, 210, 186}, k));
+  g.fillEllipseS(x, y, 5.6f, 3.7f, rgbf({122, 44, 34}, k)); g.fillEllipseS(x - .4f, y - .6f, 4.8f, 2.9f, rgbf({178, 78, 52}, k)); g.fillEllipseS(x - 1.6f, y - 1.6f, 2.4f, 1, rgbf({232, 150, 108}, k), .8f);
+}
+// sitting: tail wags, a slow look up, and blinks; one step is SIT_DT seconds
+static const uint8_t SIT_SEQ[] = {0,0,0,0,0,0,0,0,4,1,1,4,0,0,4,1,1,4,0,0,0,0,0,5,3,5,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,0,0,0,0,5,3,5};
+#define SIT_DT .12f
 static void drawSheetWolf() {
   bool sl = O.mode == M_SLEEP && wolfBedded(), sit = (O.stillT > .25f || O.mode == M_EAT) && O.mode != M_STARTLED && O.mode != M_HOWL;
   int r = sl ? 3 : O.mode == M_HOWL ? 2 : sit ? 1 : 0; if (!WOLF_ROW_LEN[r]) r = 0;
   int n = WOLF_ROW_LEN[r]; if (!n) return; O.wrow = r;
   int i = 0;
-  if (r == 0) i = (int)floorf(O.walk / 1.4f) % n;
-  else if (r == 1) i = SIT_SEQ[(int)floorf(t / .45f) % 12] % n;
+  if (r == 0) i = (int)floorf(O.walk * n / 5.6f) % n;
+  else if (r == 1) i = SIT_SEQ[(int)floorf(t / SIT_DT) % (int)sizeof(SIT_SEQ)] % n;
   else if (r == 2) i = min(n - 1, max(0, (int)floorf((2.4f - O.timer) / .3f)));
   else { int p = (int)floorf(t / .8f) % (2 * n - 2); i = p < n ? p : 2 * n - 2 - p; }
   const int h = WOLF_FRAME; float x = O.x + O.dir * 6 - h / 2.f, y = GY - O.jy - h + 2;
-  g.pushFrame(art.wolfSheet + WOLF_ROWS[r][i] * WOLF_FRAME * WOLF_FRAME, WOLF_FRAME, x, y, O.dir < 0);
+  if (!holo) groundShadow(O.x + O.dir * (r == 3 ? 2 : 4), (r == 0 ? 33 : 27) - O.jy * .25f, 6, .7f * (1 - min(1.f, O.jy / 60) * .6f) * (1 - nightK * .25f), groundLine, mix({24, 44, 20}, {4, 8, 26}, nightK));
+  // the light on Ash: warm by day, moonlit blue at night, with a thin bright edge along her top side
+  Col tc = mix({1.02f, .99f, .93f}, {.56f, .62f, .86f}, nightK), rc = mix({52, 44, 20}, {46, 62, 104}, nightK);
+  const int tn[3] = {(int)(tc.r * 256), (int)(tc.g * 256), (int)(tc.b * 256)}, rim[3] = {(int)rc.r, (int)rc.g, (int)rc.b}, at = WOLF_ROWS[r][i] * WOLF_FRAME * WOLF_FRAME;
+  g.blitLit(art.wolfSheet + at, art.wolfAlpha + at / 2, WOLF_FRAME, x, y, O.dir < 0, tn, rim);
 }
 
 // ---------- desert and bearded dragon ----------
@@ -550,104 +562,135 @@ static void drawFly(const Toy& b) {
   g.fillEllipse(b.x - 1, b.y - (w ? 3 : 1.5f), 2, 1.2f, rgb(190, 214, 232)); g.fillEllipse(b.x + 1, b.y - (w ? 2.5f : 1), 2, 1.2f, rgb(170, 196, 220));
   g.fillEllipse(b.x, b.y, 2, 1.4f, rgb(80, 84, 96)); g.drawPixel(b.x + 2, b.y - 1, rgb(210, 70, 56));
 }
-static const Pt DTOR[11] = {{-17, -6.5f}, {-10, -13}, {0, -15}, {10, -14.5f}, {18, -13}, {22, -9}, {19, -3}, {9, -1.5f}, {0, -1.2f}, {-10, -2}, {-18, -3}};
-static const Pt DUP[9] = {{-3, -5.5f}, {3, -7}, {10, -6.6f}, {15, -4.6f}, {19, -1.6f}, {19.6f, .4f}, {10, 1}, {2, 1.5f}, {-3, 1.5f}};
-static const Pt DJAW[8] = {{-3, 1.5f}, {2, 1.5f}, {10, 1}, {18.5f, .8f}, {16, 2.6f}, {8, 3.6f}, {1, 4}, {-3, 3}};
-struct DLeg { Poly pts; Pt toe[3]; Pt F; };
+static const Light DLIGHT = {{1.08f, 1, .86f}, {.2f, .24f, .32f}, {.34f, .28f, .26f}, {1, .82f, .5f}, .34f, .07f, 0}, DNIGHT = {{.56f, .62f, .92f}, {.22f, .26f, .46f}, {.2f, .19f, .3f}, {.55f, .66f, 1}, .42f, .05f, 0};
+// scales: rows of small raised beads, offset like bricks. h: how high they stand
+static inline void scaleSkin(Skin& s, float u, float v, float h, float sz = 2.6f) {
+  float row = floorf(v / sz), a = u / sz + ((int)row & 1) * .5f, fu = a - floorf(a) - .5f, fv = v / sz - row - .5f, q = 1 - (fu * fu + fv * fv) * 3.2f;
+  s.z += q * h; float k = 1 + (q - .45f) * .32f * h; s.r *= k; s.g *= k; s.b *= k;
+}
+static inline float wrapf(float a, float m) { a = fmodf(a, m); return a < 0 ? a + m : a; }
+static float dragonGs(float x) { return (groundY(x - 11) + groundY(x - 5) + groundY(x) + groundY(x + 5) + groundY(x + 11)) / 5; }
 static void drawDragon() {
   float d = O.dir; bool sl = dragonBedded(), st = O.mode == M_STARTLED;
   float gy0 = groundY(O.x); bool bask = O.mode == M_BASK && fabsf(O.x - 236) < 16;
-  const float DS = 1.3f;
-  auto gs = [](float x) { return (groundY(x - 6) + groundY(x) + groundY(x + 6)) / 3; };
+  const float DS = 1.3f; auto gs = dragonGs;
   // local frame: x forward, y down; every point sits on the smoothed ground under it
   auto P = [&](float x, float y) { float X = O.x + d * x * DS, an = clampf(atan2f(gs(X + d * 5) - gs(X - d * 5), 10), -1, 1); return Pt{X - d * sinf(an) * y * DS, gs(X) - O.jy + cosf(an) * y * DS}; };
   float mv = O.jy > 0 ? 0 : min(1.f, fabsf(O.vx) / .9f), ph = O.walk;
-  float Lf = 1, Lb = 1; if (sl) { Lf = .55f; Lb = .5f; } else if (st) { Lf = .72f; Lb = .68f; } else if (bask) { Lf = 1.5f; Lb = 1.05f; }
+  float Lf = 1, Lb = 1; if (sl) { Lf = .62f; Lb = .58f; } else if (st) { Lf = .78f; Lb = .74f; } else if (bask) { Lf = 1.4f; Lb = 1.05f; }
   auto Lx = [&](float x) { return Lb + (Lf - Lb) * clampf((x + 17) / 39, 0, 1); };
-  float sway = fabsf(sinf(ph)) * mv * .8f, bob = O.mode == M_BOB ? fabsf(sinf(O.timer * 11)) * 3.5f : 0;
+  float sway = fabsf(sinf(ph)) * mv * .8f, breathe = 1 + .035f * sinf(t * (sl ? 1.3f : 2.2f)), bob = O.mode == M_BOB ? fabsf(sinf(O.timer * 11)) * 3.5f : 0;
   auto LP = [&](float x, float y) { return P(x, y * Lx(x) - sway); };
-  Col base = mix({138, 102, 70}, {224, 162, 92}, O.ht), B = mix(sl ? mix(base, {160, 140, 118}, .35f) : base, {40, 40, 60}, dk * .55f);
-  uint16_t C = rgbf(B), far = rgbf(B, .62f), oc = rgbf(B, .3f), pat = rgbf(mix(B, {64, 42, 28}, .5f)), lite = rgbf(mix(B, {244, 226, 186}, .45f));
-  uint16_t belly = rgbf(mix(B, {236, 214, 172}, .55f)), beard = rgbf(mix(mix(B, {70, 58, 48}, .3f), {18, 16, 16}, O.bk)), spk = rgbf(mix(B, {246, 230, 190}, .3f));
-  if (!holo) g.fillEllipse(O.x - d * 16, gy0 + 1, 52, 2, rgbf(mix(gy0 < GY - 4 ? Col{120, 58, 38} : Col{150, 84, 50}, {34, 24, 34}, dk)));
-  auto leg = [&](bool front, float phz, bool isFar) {
-    float lift = max(0.f, -cosf(phz)) * 3 * mv, str = sinf(phz) * 6 * mv, o = isFar ? -2.5f : 0;
-    Pt pts[4], toe[3]; float ws[4];
-    if (front) {
-      float x0 = 13 + o; Pt S0{x0, -6 * Lx(x0) - sway}, E, F;
-      if (sl) { E = {x0 - 3, -1.2f}; F = {x0 - 9, -.3f}; }
-      else if (bask) { F = {x0 + 3, 0}; E = {x0 + .5f, S0.y * .5f}; }
-      else if (O.mode == M_WAVE && !isFar) { float w = t * 4; F = {x0 + 7 + cosf(w) * 2.5f, -9 + sinf(w) * 2.5f}; E = {x0 + 5, -3}; }
-      else { F = {x0 + 4 + str, -lift}; E = {(S0.x + F.x) / 2 - 3, (S0.y + F.y) / 2 - .5f}; }
-      pts[0] = S0; pts[1] = E; pts[2] = F; pts[3] = {F.x + 3.5f, F.y};
-      float w4[4] = {8.4f, 5.8f, 3.8f, 2}; memcpy(ws, w4, sizeof ws);
-      toe[0] = {F.x + 5.5f, F.y + .2f}; toe[1] = {F.x + 4.5f, F.y + 1.2f}; toe[2] = {F.x - 2, F.y + .6f};
-    } else {
-      float x0 = -11 + o; Pt H0{x0, -6.5f * Lx(x0) - sway}, K, F;
-      if (sl) { K = {x0 - 1, -1.6f}; F = {x0 - 8, -.3f}; }
-      else { F = {x0 - 1 + str, -lift}; K = {x0 + 5, (H0.y + F.y) / 2 - 1.5f}; }
-      pts[0] = H0; pts[1] = K; pts[2] = F; pts[3] = {F.x + 4.5f, F.y};
-      float w4[4] = {12, 7.2f, 4, 2.3f}; memcpy(ws, w4, sizeof ws);
-      toe[0] = {F.x + 7, F.y + .2f}; toe[1] = {F.x + 6, F.y + 1.3f}; toe[2] = {F.x - 3, F.y + .6f};
-    }
-    DLeg L; Pt wp[4]; for (int i = 0; i < 4; i++) wp[i] = P(pts[i].x, pts[i].y);
-    L.pts = stroke(wp, ws, 4); for (int i = 0; i < 3; i++) L.toe[i] = P(toe[i].x, toe[i].y); L.F = P(pts[2].x, pts[2].y);
-    return L;
+  // body colour: brown when cold, golden tan when warm
+  const Col B = mix(mix({132, 100, 74}, {212, 152, 86}, O.ht), {164, 140, 118}, sl ? .25f : 0), dark = mix(B, {62, 32, 20}, .68f), pale = mix(B, {255, 238, 200}, .62f), cream = mix(B, {250, 228, 184}, .7f);
+  const Col beard = mix(mix(B, {92, 66, 52}, .55f), {26, 22, 24}, O.bk), spk = mix(B, {250, 226, 180}, .42f);
+  if (!holo) groundShadow(O.x - d * 8, 58, 7, .8f * (1 - min(1.f, O.jy / 50) * .6f), gs, mix({64, 24, 20}, {10, 8, 34}, dk));
+  // back: dark saddle blotches with pale centres, a pale line along each flank and a cream belly
+  auto bodySkin = [&](Skin& s, float u, float v, float q) {
+    float w = q * d, n = nz2(u * 1.7f + 3, v * 1.7f + 40), cu = (wrapf(u, 13) - 6.5f) / 5, cv = (w - .5f) / .62f, rr = sqrtf(cu * cu + cv * cv) + (n - .5f) * .9f;
+    tint(s, dark, clampf((.42f - n) * 5, 0, 1) * .35f * clampf(w * 3 + 1, 0, 1)); tint(s, dark, clampf((1 - rr) * 3, 0, 1) * .88f); tint(s, pale, clampf((.42f - rr) * 4, 0, 1) * .6f);
+    tint(s, pale, clampf(1 - fabsf(w + .2f) * 7, 0, 1) * .4f); tint(s, cream, clampf((-w - .32f) * 3, 0, 1) * .8f);
+    float k = .9f + n * .2f; s.r *= k; s.g *= k; s.b *= k; scaleSkin(s, u + n * 2, v, .34f);
   };
-  auto toes = [&](const DLeg& L, uint16_t col) { for (auto& q : L.toe) g.drawLine(L.F.x, L.F.y, q.x, q.y, col); };
-  DLeg LF = leg(true, ph + PI, true), LH = leg(false, ph, true), NF = leg(true, ph, false), NH = leg(false, ph + PI, false);
-  { Poly ps[2] = {LF.pts, LH.pts}; uint16_t cs[2] = {far, far}; group(ps, cs, 2, oc); } toes(LF, oc); toes(LH, oc);
+  auto tailSkin = [&](Skin& s, float u, float v, float q) {
+    float w = q * d, n = nz2(u * 1.7f + 13, v * 1.7f + 4), b = wrapf(u + n * 3, 9.5f) / 9.5f;
+    tint(s, dark, clampf(1.7f - fabsf(b - .5f) * 6, 0, 1) * .82f); tint(s, cream, clampf((-w - .35f) * 3, 0, 1) * .5f); scaleSkin(s, u, v, .34f, 2.3f);
+  };
+  auto limbSkin = [&](Skin& s, float u, float v, float) { float n = nz2(u * 1.9f + 23, v * 1.9f + 14); tint(s, dark, clampf((n - .52f) * 6, 0, 1) * .45f); tint(s, pale, clampf((.36f - n) * 6, 0, 1) * .3f); scaleSkin(s, u, v, .3f, 2.2f); };
+  auto headSkin = [&](Skin& s, float u, float v, float) { float n = nz2(u * 1.8f + 43, v * 1.8f + 24); tint(s, dark, clampf((n - .56f) * 6, 0, 1) * .4f); tint(s, pale, clampf((.38f - n) * 6, 0, 1) * .3f); scaleSkin(s, u, v, .26f, 2.3f); };
+  auto beardSkin = [&](Skin& s, float u, float v, float) { scaleSkin(s, u, v, .5f, 2.4f); };
+  auto N = [&](Pt a, float z, float r) { return Node{a.x, a.y, z, r * DS}; };
+  auto spike = [&](Pt a, Pt b, float z, float r, Col c0) { cap({a.x, a.y, z, r}, {b.x, b.y, z - .5f, .35f}, mix(c0, B, .4f), c0, .8f); };
+  auto leg = [&](bool front, float phz, bool isFar) {
+    float lift = max(0.f, -cosf(phz)) * 3 * mv, str = sinf(phz) * 6 * mv, o = isFar ? 3 : 0, z = isFar ? -8 : 7; Pt A, E, F;
+    if (front) {
+      float x0 = 13 + o; A = {x0, -6.2f * Lx(x0) - sway};
+      if (sl) { E = {x0 - 3, -2.2f}; F = {x0 - 8, -1}; }
+      else if (bask) { F = {x0 + 3, -.8f}; E = {x0 - 1.5f, A.y * .52f}; }
+      else if (O.mode == M_WAVE && !isFar) { float w = t * 4; F = {x0 + 8 + cosf(w) * 2.5f, -10 + sinf(w) * 2.5f}; E = {x0 + 5, -3.5f}; }
+      else { F = {x0 + 4.5f + str, -lift - .8f}; E = {(A.x + F.x) / 2 - 4, (A.y + F.y) / 2 + .3f}; }
+    } else {
+      float x0 = -11 + o; A = {x0, -6 * Lx(x0) - sway};
+      if (sl) { E = {x0 + 3, -2.6f}; F = {x0 - 6, -1}; }
+      else { F = {x0 - 1 + str, -lift - .8f}; E = {x0 + 6, (A.y + F.y) / 2 - .6f}; }
+    }
+    float fk = isFar ? .66f : 1; Col c{B.r * fk, B.g * fk, B.b * fk}; const Col claw{52, 36, 30};
+    Pt a = P(A.x, A.y), e = P(E.x, E.y), f = P(F.x, F.y); float ra = front ? 3.3f : 4.3f, re = front ? 2.3f : 2.8f;
+    cap(N(a, z - 3, ra), N(e, z, re), c, c, 2.5f, limbSkin, 0, 8); cap(N(e, z, re), N(f, z + .5f, 1.6f), c, c, 1.5f, limbSkin, 8, 15);
+    // splayed toes, each with a dark claw
+    static const float TO[4][2] = {{3.4f, -.5f}, {3.8f, .7f}, {2.6f, 1.5f}, {-1.2f, 1.3f}};
+    for (auto& o2 : TO) {
+      Pt q = P(F.x + o2[0], F.y + o2[1]), q2 = P(F.x + o2[0] * 1.32f, F.y + o2[1] * 1.1f);
+      cap({f.x, f.y, z + .5f, 1.35f}, {q.x, q.y, z, .8f}, c, c, .6f); cap({q.x, q.y, z, .7f}, {q2.x, q2.y, z, .35f}, claw, claw);
+    }
+  };
+  litBegin(O.x - d * 14, gy0 - O.jy - 34);
+  leg(true, ph + PI, true); leg(false, ph, true);
+  // tail: a smooth curve that lies on the ground; it curls under the water in the paddling pool
   float tw = sinf(t * 1.1f) * 1.6f * (sl ? .25f : 1) + (st ? -3 : 0);
-  // in the paddling pool he curls his tail round under the water, so none of it pokes out past the rim
   bool inPool = pool.on && (pool.ph == PP_SPLASH || (pool.ph == PP_HOP && fabsf(O.x - pool.x) < 30)); O.tc += ((inPool ? 1 : 0) - O.tc) * .12f;
-  static const float TC[6][2] = {{-15, -6.5f}, {-23, -4.5f}, {-29, -2.6f}, {-30, -.9f}, {-24, -.6f}, {-17, -1.4f}};  // a loop that stays behind the pool's front wall
-  Pt TPl[6] = {{-15, -6.5f * Lb - sway}, {-24, -4.8f * Lb}, {-33, -3.3f}, {-42, -2.3f}, {-51, -1.7f}, {-59, -2.4f - tw}}, TP[6];
-  for (int i = 0; i < 6; i++) TP[i] = P(TPl[i].x + (TC[i][0] - TPl[i].x) * O.tc, TPl[i].y + (TC[i][1] - TPl[i].y) * O.tc);
-  const float TW[6] = {13, 10, 7.4f, 5, 3, 1.5f};
+  const int TN = 14; Pt tail[TN + 1]; float tr[TN + 1];
+  for (int j = 0; j <= TN; j++) {
+    float u = (float)j / TN, iu = 1 - u, r = 5.6f * powf(iu, 1.25f) + .55f, x0 = -13 - 45 * u, y0 = -(6.8f * Lb + sway) * powf(iu, 1.7f) - r * .5f * u - .6f - tw * u * u * u, a = u * PI * 1.25f, xc = -15 - 15 * sinf(a), yc = -6.5f * iu * iu - .9f;
+    tail[j] = P(x0 + (xc - x0) * O.tc, y0 + (yc - y0) * O.tc); tr[j] = r;
+  }
+  for (int j = TN; j > 0; j--) cap(N(tail[j], -1, tr[j]), N(tail[j - 1], 0, tr[j - 1]), B, B, 2, tailSkin, -j * 4.2f, -(j - 1) * 4.2f);
+  for (int j = 1; j < 9; j++) {
+    Pt a = tail[j], b = tail[j + 1]; float dx = b.x - a.x, dy = b.y - a.y, l = hypotf(dx, dy); if (l == 0) l = 1; dx /= l; dy /= l;
+    float ox = dy * d, oy = -dx * d, r = tr[j] * DS, s = oy < 0 ? 1 : -1;
+    spike({a.x + ox * r * .8f * s, a.y + oy * r * .8f * s}, {a.x + ox * (r + 2.4f) * s + dx * 1.6f, a.y + oy * (r + 2.4f) * s + dy * 1.6f}, 1.5f, 1.1f, spk);
+  }
+  // torso, deepest at the belly; it swells a little with each breath
+  static const float TB[6][3] = {{-15, -6.2f, 5.4f}, {-8, -7.3f, 6.9f}, {0, -7.9f, 7.8f}, {8, -8, 7.5f}, {15, -8.4f, 6.2f}, {21, -9.4f, 5}};
+  auto sq = [&](float x) { return min(1.08f, .55f + .45f * Lx(x)); };
+  for (int i = 0; i < 5; i++) { const float *a = TB[i], *b = TB[i + 1]; cap(N(LP(a[0], a[1]), 0, a[2] * breathe * sq(a[0])), N(LP(b[0], b[1]), 0, b[2] * breathe * sq(b[0])), B, B, 3, bodySkin, a[0] * DS, b[0] * DS); }
+  // a row of small spikes along the back, and the fringe of longer ones on the flank
+  auto topR = [&](float x) { for (int i = 0; i < 5; i++) if (x <= TB[i + 1][0]) { float k = (x - TB[i][0]) / (TB[i + 1][0] - TB[i][0]); return TB[i][1] + (TB[i + 1][1] - TB[i][1]) * k - (TB[i][2] + (TB[i + 1][2] - TB[i][2]) * k) * breathe; } return -14.f; };
+  for (float x = -13; x <= 20; x += 3.3f) { float y = topR(x); spike(LP(x, y + 1.2f), LP(x - 1.8f, y - 1.1f), 1, 1.3f, spk); }
+  for (float x = -14; x <= 17; x += 2.9f) spike(LP(x, -6), LP(x - 2.4f, -4), 7.4f * (1 - fabsf(x - 1) / 28) + .6f, 1.3f, spk);
   float ha = -.04f; if (sl) ha = .14f; else if (st) ha = -.2f; else if (bask) ha = -.3f; else if (O.hasAim && (O.mode == M_PLAY || O.tongue > 0)) ha = O.aim; else if (O.mode == M_HUNT) ha = .06f;
   if (!sl) ha += sinf(t * .9f) * .03f;
-  float hb0 = 19 + (O.tongue > 0 ? 3 : 0), hb1 = -10 * Lf - sway - bob, hc = cosf(ha), hs = sinf(ha);
+  float hb0 = 20 + (O.tongue > 0 ? 3 : 0), hb1 = -10.5f * Lf - sway - bob + (sl ? .5f : 0), hc = cosf(ha), hs = sinf(ha);
   // the head stays rigid, tilted with the ground under the neck
   float HX = O.x + d * hb0 * DS, anH = clampf(atan2f(gs(HX + d * 5) - gs(HX - d * 5), 10), -1, 1); Pt A0 = P(hb0, hb1); float cH = cosf(anH), sH = sinf(anH);
   auto Hd = [&](float x, float y) { float xr = x * hc - y * hs, yr = x * hs + y * hc; return Pt{A0.x + d * (xr * cH - yr * sH) * DS, A0.y + (xr * sH + yr * cH) * DS}; };
-  float ja = O.gape * .42f, jc = cosf(ja), js = sinf(ja);
+  float ja = O.gape * .42f, jc = cosf(ja), js = sinf(ja), p = O.bd;
   auto Jw = [&](float x, float y) { float u = x - 2, v = y - 1.5f; return Hd(2 + u * jc - v * js, 1.5f + u * js + v * jc); };
-  float p = O.bd; Pt BRD[8] = {{-5, 2.5f}, {2, 3.8f}, {9, 3.6f}, {12, 4.6f + 3 * p}, {8, 7 + 6 * p}, {2, 8.2f + 7 * p}, {-3, 6.8f + 5 * p}, {-6, 4.2f}};
-  {
-    Poly parts[6]; uint16_t cols[6] = {C, C, C, beard, C, C};
-    parts[0] = stroke(TP, TW, 6);
-    parts[1] = spl(DTOR, 11); for (int i = 0; i < parts[1].n; i++) { Pt q = LP(parts[1].x[i], parts[1].y[i]); parts[1].x[i] = q.x; parts[1].y[i] = q.y; }
-    Pt nk[4] = {LP(14, -13), Hd(-3, -5.5f), Hd(-3, 3), LP(18, -3)}; parts[2] = toPoly(nk, 4);
-    for (auto& q : BRD) { Pt r = Jw(q.x, q.y); parts[3].add(r.x, r.y); }
-    for (auto& q : DJAW) { Pt r = Jw(q.x, q.y); parts[4].add(r.x, r.y); }
-    for (auto& q : DUP) { Pt r = Hd(q.x, q.y); parts[5].add(r.x, r.y); }
-    group(parts, cols, 6, oc);
+  // neck, then the beard: a soft pouch with rows of spines, which swells and turns black
+  cap(N(LP(17, -8.6f), 0, 5.6f), N(Hd(-1, -.8f), 1, 5.2f), B, B, 3, bodySkin, 22, 31);
+  cap(N(Jw(-2.5f, 3.4f + 1.6f * p), 1.4f, 4.1f + 1.7f * p), N(Jw(8.5f, 3.3f + 1.4f * p), 1.8f, 2.6f + 1.6f * p), beard, beard, 2.5f, beardSkin, 0, 14);
+  const Col bsp = mix(mix(beard, spk, .45f), {40, 36, 38}, O.bk);
+  for (int i = 0; i < 7; i++) { float u = -4.2f + i * 2.1f, y = 6.1f + 3 * p - max(0, i - 3) * .35f; spike(Jw(u + .6f, y - .8f), Jw(u - 1.5f, y + 1.1f + 1.8f * p), 3.4f, 1.25f, bsp); }
+  for (int i = 0; i < 5; i++) { float u = -3 + i * 2.3f; spike(Jw(u + .6f, 3.8f + p), Jw(u - 1.2f, 5.6f + 1.6f * p), 6, 1.1f, bsp); }
+  // lower jaw, open mouth, then the wedge-shaped skull with full cheeks and a brow ridge
+  const Col jawC = mix(B, cream, .4f), brow = mix(B, cream, .14f);
+  cap(N(Jw(-1, 1.6f), 2.2f, 3), N(Jw(14.2f, 1.3f), 2.4f, 1.7f), jawC, jawC, 1.5f, headSkin, 60, 80);
+  if (O.gape > .15f) cap(N(Hd(3, 1), 3, 1.2f), N(Jw(13.4f, .4f), 2.6f, .7f), {236, 170, 120}, {240, 200, 110}, .5f);
+  cap(N(Hd(-1.5f, -2.2f), 2, 5.5f), N(Hd(6, -2.5f), 3, 4.9f), B, B, 2.5f, headSkin, 40, 49);
+  cap(N(Hd(6, -2.5f), 3, 4.9f), N(Hd(14.8f, -1), 3.6f, 2.5f), B, mix(B, cream, .12f), 2.5f, headSkin, 49, 61);
+  { Pt a = Hd(-1.4f, 1.2f); ball(a.x, a.y, 3.6f, 4 * DS * .9f, B, 3, headSkin); }
+  cap(N(Hd(4, -5.9f), 6, 1.4f), N(Hd(11.6f, -4.9f), 6.2f, 1), brow, brow, 1.4f);
+  static const float SP[5][4] = {{-3.8f, -6, -6.4f, -7.8f}, {-1, -7.2f, -3.2f, -9.2f}, {-5.2f, -3.2f, -8.2f, -4.2f}, {-5, -.4f, -8, -.4f}, {-3.4f, 2.2f, -6.2f, 3.4f}};
+  for (auto& s : SP) spike(Hd(s[0], s[1]), Hd(s[2], s[3]), 4, 1.6f, spk);
+  leg(false, ph + PI, false); leg(true, ph, false);
+  litEnd(lightMix(DLIGHT, DNIGHT, holo ? 0 : dk));
+  // fine details on top: ear, eye, nostril and the line of the mouth
+  float nk = 1 - .3f * dk; uint16_t oc = rgbf(mix(B, {30, 16, 14}, .82f), 1 - .35f * dk);
+  Pt e2 = Hd(-1.6f, -.8f); g.fillEllipseS(e2.x, e2.y, 1.6f, 2, oc, .7f);
+  Pt e = Hd(7.6f, -3.1f); float ex = e.x, ey = e.y, rot = atan2f(sH, cH) * d;
+  g.fillEllipseS(ex, ey, 3.3f, 2.8f, oc, .9f);
+  if (sl || O.bl > 0 || (O.joy > 0 && !st)) {
+    Col lc = mix(B, cream, .12f), nl = mix({1, 1, 1}, {.6f, .64f, .9f}, dk);
+    g.fillEllipseS(ex, ey - .2f, 3.4f, 2.9f, rgbf({lc.r * nl.r, lc.g * nl.g, lc.b * nl.b}, .92f)); g.fillEllipseS(ex, ey + 1, 2.8f, .7f, oc);
+  } else {
+    g.fillEllipseS(ex, ey, 2.4f, 2.1f, rgbf({176, 104, 34}, nk)); g.fillEllipseS(ex - d * .3f, ey + .7f, 1.6f, 1, rgbf({232, 172, 74}, nk));
+    g.fillEllipseS(ex + d * .35f, ey, 1.25f, 1.4f, rgb(12, 8, 8)); g.fillEllipseS(ex - .9f, ey - 1.1f, .75f, .7f, rgb(255, 252, 238));
   }
-  if (O.gape > .15f) { Pt m4[4] = {Hd(2, 1.5f), Hd(19.4f, .6f), Jw(18.5f, .8f), Jw(2, 1.5f)}; g.fillPolygon(toPoly(m4, 4), rgb(236, 198, 84)); }
-  { static const Pt BL[8] = {{-15, -5}, {0, -4.6f}, {15, -5}, {20, -3.6f}, {9, -2}, {0, -1.6f}, {-10, -2.4f}, {-17, -3.2f}}; Poly q; for (auto& b : BL) { Pt r = LP(b.x, b.y); q.add(r.x, r.y); } g.fillPolygon(q, belly); }
-  auto top = [](float x) { return x < 0 ? -15 + .02f * x * x : -15 + .006f * x * x; };
-  for (float x : {-12.f, -5.f, 2.f, 9.f, 14.f}) { Pt b = LP(x, top(x) + 3.2f); g.fillEllipse(b.x, b.y, 4, 2, pat); g.drawPixel(b.x, b.y, lite); }
-  for (int i = 1; i < 5; i++) g.fillEllipse(TP[i].x, TP[i].y, max(1.f, TW[i] * .35f), max(1.f, TW[i] * .22f), pat);
-  auto tri = [&](Pt A, Pt Bq, Pt T2, uint16_t col) { g.fillTriangle(A.x, A.y, Bq.x, Bq.y, T2.x, T2.y, col); };
-  for (float x = -14; x <= 16; x += 4) { float y = top(x) + .6f; tri(LP(x - 1.4f, y), LP(x + 1.4f, y), LP(x - 1.2f, y - 2.2f), spk); }
-  for (float x = -14; x <= 16; x += 3.4f) tri(LP(x - 1.3f, -4.8f), LP(x + 1.3f, -4.8f), LP(x - 1.6f, -2.2f), spk);
-  { Poly ps[2] = {NH.pts, NF.pts}; uint16_t cs[2] = {C, C}; group(ps, cs, 2, oc); } toes(NH, oc); toes(NF, oc);
-  static const float SP[4][4] = {{-2, -5.2f, -5, -8.6f}, {1, -6.4f, -1.5f, -9.6f}, {-3, 0, -6.5f, -.6f}, {-3, -2.6f, -6.5f, -4}};
-  for (auto& s : SP) tri(Hd(s[0] - 1, s[1]), Hd(s[0] + 1.2f, s[1] + .4f), Hd(s[2], s[3]), spk);
-  uint16_t bsp = O.bk > .5f ? rgb(44, 40, 38) : spk;
-  for (int i = 3; i < 6; i++) for (float u : {.25f, .75f}) {
-    float x = BRD[i].x + (BRD[i + 1].x - BRD[i].x) * u, y = BRD[i].y + (BRD[i + 1].y - BRD[i].y) * u;
-    tri(Jw(x - 1.2f, y - .4f), Jw(x + 1.2f, y - .4f), Jw(x - .6f, y + 2.2f + 1.6f * p), bsp);
-  }
-  Pt e2 = Hd(-.5f, -1); g.fillEllipse(e2.x, e2.y, 1.6f, 1.8f, oc);
-  Pt e = Hd(10, -3.4f), b1 = Hd(7, -5.6f), b2 = Hd(13.5f, -4.8f); g.drawLine(b1.x, b1.y, b2.x, b2.y, pat);
-  if (sl || O.bl > 0 || (O.joy > 0 && !st)) g.drawLine(e.x - 2, e.y, e.x + 2, e.y + .5f, oc);
-  else { g.fillCircle(e.x, e.y, 3, rgb(60, 38, 24)); g.fillCircle(e.x, e.y, 2, rgb(214, 150, 60)); g.fillCircle(e.x + d * .5f, e.y, 1, rgb(10, 8, 6)); g.drawPixel(e.x - d, e.y - 1, rgb(255, 250, 230)); }
-  Pt nn = Hd(17, -2.2f); g.drawPixel(nn.x, nn.y, oc);
-  if (O.gape <= .15f) { Pt m1 = Hd(19.4f, .5f), m2 = Hd(2, 1.4f), m3 = Hd(0, .4f); g.drawLine(m1.x, m1.y, m2.x, m2.y, oc); g.drawLine(m2.x, m2.y, m3.x, m3.y, oc); }
+  Pt nn = Hd(15.4f, -2.2f); g.fillEllipseS(nn.x, nn.y, .9f, .7f, oc, .85f);
+  if (O.gape <= .15f) for (int i = 0; i < 8; i++) { Pt a = Hd(16.6f - i * 2, .9f + .4f * sinf(i * .5f) - (i > 6 ? .6f : 0)); g.fillEllipseS(a.x, a.y, 1.5f, .55f, oc, .62f, rot); }
   if (O.tongue > 0) {
-    float k = sinf(PI * clampf(1 - O.tongue / .24f, 0, 1)); Pt m = Hd(19, 1); float x2 = m.x + (O.tg[0] - m.x) * k, y2 = m.y + (O.tg[1] - m.y) * k;
-    Pt tp[2] = {m, {x2, y2}}; float tw2[2] = {3.2f, 2.6f}; g.fillPolygon(stroke(tp, tw2, 2), rgb(206, 86, 92)); g.fillCircle(x2, y2, 1.6f, rgb(226, 110, 110));
+    float k = sinf(PI * clampf(1 - O.tongue / .24f, 0, 1)); Pt m = Hd(18, 1); float x2 = m.x + (O.tg[0] - m.x) * k, y2 = m.y + (O.tg[1] - m.y) * k;
+    Pt tp[2] = {m, {x2, y2}}; float tw2[2] = {3.2f, 2.6f}; g.fillPolygon(stroke(tp, tw2, 2), rgb(206, 86, 92)); g.fillCircle(x2, y2, 1.6f, rgb(236, 120, 120));
   }
 }
 
@@ -662,7 +705,7 @@ static bool wxCloudy(int w) { return w != WX_CLEAR && w != WX_FOG; }
 static void wxSpawn(WxP& p, int w, bool top) {
   p.x = rnd(-20, W + 10); p.y = top ? rnd(-20, 0) : rnd(0, H); p.l = rnd(.5f, 1);
   p.v = w == WX_SNOW ? rnd(.35f, .8f) : w == WX_DRIZZLE ? rnd(3.5f, 5) : rnd(6, 8.5f);
-  if (!wolfLike() && wxWet(w)) { p.y = rnd(4, 14); p.v = rnd(0, 1); }  // ripple: v is its age
+  if (!wolfLike() && wxWet(w)) { p.y = rnd(4, 14) + g.lift; p.v = rnd(0, 1); }  // ripple: v is its age
 }
 static void stepWeather() {
   float dt = min(.1f, max(0.f, t - wxLast)), f = dt * 30; wxLast = t;
@@ -672,7 +715,7 @@ static void stepWeather() {
   for (int i = 0; i < wxn; i++) {
     WxP& p = wxp[i];
     if (!wolfLike() && wxWet(w)) { p.v += dt * (w == WX_DRIZZLE ? .7f : 1.1f); if (p.v > 1) wxSpawn(p, w, true), p.v = 0; continue; }
-    if (w == WX_SNOW) { p.y += p.v * f; p.x += sinf(t * 1.3f + i) * .3f * f; if (p.y > (wolfLike() ? H : 70)) wxSpawn(p, w, true); }
+    if (w == WX_SNOW) { p.y += p.v * f; p.x += sinf(t * 1.3f + i) * .3f * f; if (p.y > (wolfLike() ? H : 70 + g.lift)) wxSpawn(p, w, true); }
     else { p.y += p.v * f; p.x += wind * f * .5f; if (p.y > H) wxSpawn(p, w, true); }
   }
   flashK = max(0.f, flashK - dt * 2.5f); boltT -= dt;
@@ -686,7 +729,7 @@ static void drawWeatherBack() {
     if (!holo) g.fillRectA(0, 0, W, H, w == WX_STORM ? rgb(30, 34, 48) : rgb(70, 78, 92), w == WX_CLOUDY ? .2f : w == WX_STORM ? .45f : .32f);
     Col cc = w == WX_STORM ? Col{78, 82, 100} : w == WX_CLOUDY || w == WX_SNOW ? Col{205, 210, 222} : Col{140, 146, 162};
     for (int i = 0; i < 6; i++) {  // slow clouds along the top
-      float x = fmodf(i * 71 + t * (2 + i * .7f), W + 140) - 70, y = 16 + (i % 3) * 11;
+      float x = fmodf(i * 71 + t * (2 + i * .7f), W + 140) - 70, y = 16 + (i % 3) * 11 + g.lift;
       for (int k = -3; k <= 3; k++) g.fillCircleA(x + k * 13, y - (3 - abs(k)) * 4, 18 - abs(k) * 3, rgbf(cc, lights ? 1 : .45f), holo ? .45f : .7f);
     }
   }
@@ -704,7 +747,7 @@ static void drawWeatherFront() {
     }
   } else if (w == WX_SNOW) {
     for (int i = 0; i < wxn; i++) {
-      const WxP& p = wxp[i]; float a = wolfLike() ? p.l : p.l * clampf(1 - p.y / 70, 0, 1);
+      const WxP& p = wxp[i]; float a = wolfLike() ? p.l : p.l * clampf(1 - (p.y - g.lift) / 70, 0, 1);
       uint16_t c = rgb(245, 248, 255); g.fillRectA(p.x, p.y, 2, 2, c, a);
       if (p.l > .8f) { g.fillRectA(p.x - 1, p.y, 4, 1, c, a * .7f); g.fillRectA(p.x + 1, p.y - 1, 1, 4, c, a * .7f); }
     }
@@ -717,7 +760,7 @@ static void drawWeatherFront() {
     }
   }
   if (boltT > 0 && wolfLike()) {  // a forked bolt from the clouds
-    float x = boltX, y = 20; uint16_t c = rgb(250, 250, 255);
+    float x = boltX, y = 20 + g.lift; uint16_t c = rgb(250, 250, 255);
     for (int i = 0; i < 6; i++) { float nx = x + rnd(-10, 10), ny = y + 16; g.drawLine(x, y, nx, ny, c); g.drawLine(x + 1, y, nx + 1, ny, c); x = nx; y = ny; }
   }
   if (flashK > 0) g.fillRectA(0, 0, W, H, rgb(235, 240, 255), .45f * flashK * flashK);
@@ -840,9 +883,9 @@ static void drawPoolFront() {
 
 void draw() {
   static bool init = false;
-  if (!init) { ambientInit(); octoTablesInit(); desertInit(); init = true; }
+  if (!init) { ambientInit(); litInit(); desertInit(); init = true; }
   static float lastT = 0; float f = (t - lastT) * 30; lastT = t; stepMotes(f);
-  g.n = 0; reefNightStep(); g.dim = lights || moonOn() ? 1 : (wolfLike() ? .9f : .38f);
+  g.n = 0; g.lift = uiLift(); reefNightStep(); g.dim = lights || moonOn() ? 1 : (wolfLike() ? .9f : .38f);
   g.fillScreen(0);
   if (!wolfLike()) for (auto& p : motes) g.drawPixel(p.x, p.y, rgbf({70, 110, 170}, p.b));
   if (isDragon()) drawDesert();
@@ -852,7 +895,7 @@ void draw() {
   for (int i = 0; i < food.n; i++) {
     Food& p = food[i]; float k = p.rest > 3 && !wolfLike() ? max(.2f, 1 - (p.rest - 3) / 3) : 1;
     if (isDragon()) drawCricket(p);
-    else if (wolfLike()) { g.fillEllipse(p.x, p.y - 1, 5, 3, rgbf({190, 60, 60}, k)); g.fillCircle(p.x + 6, p.y - 2, 1.5f, rgb(235, 230, 220)); g.fillCircle(p.x + 6, p.y + 1, 1.5f, rgb(235, 230, 220)); }
+    else if (wolfLike()) drawMeat(p, k * (1 - .4f * nightK));
     else { g.fillCircle(p.x, p.y, 2, rgbf({255, 150, 70}, k)); g.drawPixel(p.x - 1, p.y - 1, rgbf({255, 220, 170}, k)); }
   }
   for (int i = 0; i < toys.n; i++) {
@@ -869,7 +912,7 @@ void draw() {
     if (jb) drawJar(); drawOcto(); if (!jb) drawJar(); camoVeil();
   }
   for (int i = 0; i < ink.n; i++) g.fillCircle(ink[i].x, ink[i].y, ink[i].r, rgbf({70, 50, 120}, ink[i].l));
-  for (int i = 0; i < bubbles.n; i++) g.drawCircle(bubbles[i].x, bubbles[i].y, bubbles[i].r, rgb(140, 200, 255));
+  for (int i = 0; i < bubbles.n; i++) drawBubble(bubbles[i]);
   if (moonOn()) { if (reefK > .003f) { g.moonGrade(reefK); drawMoon(reefK); } if (!lights) g.dim = .38f; }  // moonlight, then the rest dims as before
   // hearts fade by darkening, which reads as a fade on the black hologram art; on the bright screen art they just vanish
   for (int i = 0; i < hearts.n; i++) if (holo || hearts[i].l > .3f) heart(hearts[i].x, hearts[i].y, rgbf({255, 90, 160}, holo ? min(1.f, hearts[i].l * 1.4f) : 1));
@@ -878,6 +921,7 @@ void draw() {
   if (isWolf() && O.mode == M_STARTLED) { uint16_t c = rgb(255, 90, 70); float bx = O.x + O.dir * 30, by = GY - 78 - O.jy; g.fillRect(bx, by, 2, 7, c); g.fillRect(bx, by + 9, 2, 2, c); }
   for (int i = 0; i < rainHearts.n; i++) heart(rainHearts[i].x, rainHearts[i].y, rgbf({255, 90.f + (i % 3) * 30, 150}, 1));
   drawWeatherFront();
+  g.shiftUp();  // so the toolbar covers only the ground
   if (hudOn) drawHud();
   drawCaption();
   uiDraw();

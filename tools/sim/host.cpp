@@ -43,7 +43,7 @@ std::string assetDir = "firmware/assets/";
 void loadAssets() {
   art.reefScr = loadBin(assetDir + "reef_scr.bin"); art.reefHolo = loadBin(assetDir + "reef_holo.bin");
   art.forestDay = loadBin(assetDir + "forest_day.bin"); art.forestNight = loadBin(assetDir + "forest_night.bin");
-  art.forestHolo = loadBin(assetDir + "forest_holo.bin"); art.wolfSheet = loadBin(assetDir + "wolf_sheet.bin");
+  art.forestHolo = loadBin(assetDir + "forest_holo.bin"); art.wolfSheet = loadBin(assetDir + "wolf_sheet.bin"); art.wolfAlpha = (const uint8_t*)loadBin(assetDir + "wolf_alpha.bin");
   art.desertDay = loadBin(assetDir + "desert_day.bin"); art.desertNight = loadBin(assetDir + "desert_night.bin");
 }
 

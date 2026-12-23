@@ -12,6 +12,7 @@ struct Assets {
   const uint16_t* desertDay;   // 320x240
   const uint16_t* desertNight; // 320x240
   const uint16_t* wolfSheet;   // WOLF_FRAMES frames of WOLF_FRAME x WOLF_FRAME
+  const uint8_t* wolfAlpha;    // the same frames' alpha, 4 bits a pixel, low half first
 };
 extern Assets art;
 void loadAssets();
