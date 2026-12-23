@@ -10,7 +10,10 @@ EMBED(reef_holo)
 EMBED(forest_day)
 EMBED(forest_night)
 EMBED(forest_holo)
+EMBED(desert_day)
+EMBED(desert_night)
 EMBED(wolf_sheet)
+EMBED(wolf_alpha)
 
 Assets art;
 
@@ -32,5 +35,8 @@ void loadAssets() {
   art.forestDay = USE(forest_day);
   art.forestNight = USE(forest_night);
   art.forestHolo = USE(forest_holo);
+  art.desertDay = USE(desert_day);
+  art.desertNight = USE(desert_night);
   art.wolfSheet = USE(wolf_sheet);
+  art.wolfAlpha = _binary_assets_wolf_alpha_bin_start;
 }

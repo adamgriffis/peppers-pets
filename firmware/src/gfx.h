@@ -43,9 +43,21 @@ struct Gfx {
   // translucent circle, blended into the buffer
   void fillCircleA(float x, float y, float r, uint16_t c, float a);
   // a full-height RGB565 backdrop of width iw, drawn at x, with opacity a
+  // While the toolbar is up the finished scene moves up by `lift` rows. The part of a backdrop above the ground
+  // (row FARY) is squeezed to make up for it, so the sky, the moon and the water surface stay in view.
+  static const int FARY = 188;
+  int lift = 0;
+  int bgRow(int y) const { return y >= FARY ? y : y <= lift ? 0 : (y - lift) * FARY / (FARY - lift); }  // scene row -> image row
+  float bgY(float y) const { return y < FARY ? lift + y * (FARY - lift) / FARY : y; }                     // image row -> scene row
+  void shiftUp();  // move the finished scene up by `lift` rows
   void pushBG(const uint16_t* img, int iw, float x, float a = 1);
-  // one sprite-sheet frame (fs x fs, 0 = transparent), optionally mirrored
-  void pushFrame(const uint16_t* img, int fs, float x, float y, bool flip);
+  // one sprite-sheet frame (fs x fs) with a 4-bit alpha plane, optionally mirrored. Colours are multiplied by
+  // tint (256 = unchanged); rim is added along the top edge that faces the light
+  void blitLit(const uint16_t* img, const uint8_t* alpha, int fs, float x, float y, bool flip, const int tint[3], const int rim[3]);
+  // smooth-edged ellipse at a fractional position
+  void fillEllipseS(float x, float y, float rx, float ry, uint16_t c, float a = 1, float rot = 0);
+  // moonlight grade over the whole buffer, mixed in by k: colours drain to silver-blue, darks sink, highlights stay
+  void moonGrade(float k);
   // blend img over an ellipse (the octopus camouflage veil)
   void veil(const uint16_t* img, float cx, float cy, float rx, float ry, float a);
 };

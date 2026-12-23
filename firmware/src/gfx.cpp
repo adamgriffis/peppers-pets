@@ -118,14 +118,20 @@ void Gfx::fillCircleA(float x, float y, float r, uint16_t c, float a) {
     }
 }
 
+void Gfx::shiftUp() {
+  if (lift <= 0) return;
+  uint16_t* buf = (uint16_t*)s->getBuffer();
+  memmove(buf, buf + lift * SCR_W, (SCR_H - lift) * SCR_W * 2);
+}
+
 void Gfx::pushBG(const uint16_t* img, int iw, float x, float a) {
   n++;
   if (a <= 0.004f) return;
   uint16_t* buf = (uint16_t*)s->getBuffer();
   int ox = R(x);
   int xa = max(0, ox), xb = min(SCR_W, ox + iw);
-  for (int y = 0; y < SCR_H; y++) {
-    const uint16_t* src = img + y * iw + (xa - ox);
+  for (int y = lift; y < SCR_H; y++) {  // rows above `lift` end up off the screen
+    const uint16_t* src = img + bgRow(y) * iw + (xa - ox);
     uint16_t* d = buf + y * SCR_W + xa;
     if (a >= 0.999f && dim >= 0.999f) {
       for (int px = xa; px < xb; px++) *d++ = sw(*src++);
@@ -138,22 +144,43 @@ void Gfx::pushBG(const uint16_t* img, int iw, float x, float a) {
   }
 }
 
-void Gfx::pushFrame(const uint16_t* img, int fs, float x, float y, bool flip) {
+void Gfx::blitLit(const uint16_t* img, const uint8_t* alpha, int fs, float x, float y, bool flip, const int tint[3], const int rim[3]) {
   n++;
   uint16_t* buf = (uint16_t*)s->getBuffer();
-  int ox = R(x), oy = R(y);
+  int ox = R(x), oy = R(y), dm = (int)(dim * 256 + .5f);
+  auto A = [&](int i, int j) -> int {  // alpha 0..15, 0 outside the frame
+    if (i < 0 || j < 0 || i >= fs) return 0;
+    int k = j * fs + i; return k & 1 ? alpha[k >> 1] >> 4 : alpha[k >> 1] & 15;
+  };
   for (int j = 0; j < fs; j++) {
     int py = oy + j;
     if (py < 0 || py >= SCR_H) continue;
-    const uint16_t* row = img + j * fs;
     for (int i = 0; i < fs; i++) {
-      int px = ox + i;
-      if (px < 0 || px >= SCR_W) continue;
-      uint16_t v = row[flip ? fs - 1 - i : i];
-      if (!v) continue;
-      buf[py * SCR_W + px] = sw(scale565(v, dim));
+      int a = A(i, j), px = ox + (flip ? fs - 1 - i : i);
+      if (!a || px < 0 || px >= SCR_W) continue;
+      uint16_t v = img[j * fs + i];
+      int e = 15 - min(A(i, j - 2), A(flip ? i + 1 : i - 1, j - 1));  // how open the sky is above this pixel
+      int r = min(255, ((((v >> 8) & 248) * tint[0]) >> 8) + rim[0] * e / 15), gg = min(255, ((((v >> 3) & 252) * tint[1]) >> 8) + rim[1] * e / 15), b = min(255, ((((v << 3) & 248) * tint[2]) >> 8) + rim[2] * e / 15);
+      uint16_t c = rgb((r * dm) >> 8, (gg * dm) >> 8, (b * dm) >> 8);
+      uint16_t& d = buf[py * SCR_W + px];
+      d = a == 15 ? sw(c) : sw(blend565(sw(d), c, a / 15.f));
     }
   }
+}
+
+void Gfx::fillEllipseS(float x, float y, float rx, float ry, uint16_t c, float a, float rot) {
+  n++;
+  if (a <= .004f) return;
+  uint16_t col = C(c); uint16_t* buf = (uint16_t*)s->getBuffer();
+  float m = max(rx, ry) + 1, lo = min(rx, ry), ca = cosf(rot), sa = sinf(rot), ix = 1 / max(rx, .1f), iy = 1 / max(ry, .1f), top = min(1.f, lo * 2);
+  int xa = max(0, (int)floorf(x - m)), xb = min(SCR_W - 1, (int)ceilf(x + m)), ya = max(0, (int)floorf(y - m)), yb = min(SCR_H - 1, (int)ceilf(y + m));
+  for (int py = ya; py <= yb; py++)
+    for (int px = xa; px <= xb; px++) {
+      float dx = px - x, dy = py - y, u = (dx * ca + dy * sa) * ix, v = (dy * ca - dx * sa) * iy, f2 = u * u + v * v;
+      float cov = (1 - sqrtf(f2)) * lo + .5f; if (cov <= 0) continue;
+      uint16_t* d = buf + py * SCR_W + px;
+      *d = sw(blend565(sw(*d), col, min(cov, top) * a));
+    }
 }
 
 void Gfx::veil(const uint16_t* img, float cx, float cy, float rx, float ry, float a) {
@@ -166,6 +193,26 @@ void Gfx::veil(const uint16_t* img, float cx, float cy, float rx, float ry, floa
       float dx = (px + 0.5f - cx) / rx, dy = (py + 0.5f - cy) / ry;
       if (dx * dx + dy * dy > 1) continue;
       uint16_t* d = buf + py * SCR_W + px;
-      *d = sw(blend565(sw(*d), scale565(img[py * SCR_W + px], dim), a));
+      *d = sw(blend565(sw(*d), scale565(img[bgRow(py) * SCR_W + px], dim), a));
     }
+}
+
+// Same integer maths as moonGrade() in the emulator, on 8-bit values unpacked from RGB565.
+void Gfx::moonGrade(float k) {
+  n++;
+  uint16_t* buf = (uint16_t*)s->getBuffer();
+  int ik = (int)(k * 256 + .5f), nk = 256 - ik;
+  uint16_t lastIn = 0, lastOut = sw(0);  // flat runs are common, so remember the last pixel
+  bool have = false;
+  for (int i = 0; i < SCR_W * SCR_H; i++) {
+    uint16_t v = buf[i];
+    if (have && v == lastIn) { buf[i] = lastOut; continue; }
+    uint16_t c = sw(v);
+    int r = (c >> 8) & 248, gg = (c >> 3) & 252, b = (c << 3) & 248;
+    int L = (77 * r + 150 * gg + 29 * b) >> 8, br = 66 + ((128 * L) >> 8);
+    int dr = L + (((r - L) * 77) >> 8), dg = L + (((gg - L) * 77) >> 8), db = L + (((b - L) * 77) >> 8);
+    int mr = (dr * 141 * br) >> 16, mg = (dg * 184 * br) >> 16, mb = min(255, (db * br) >> 8);
+    uint16_t o = sw(rgb((mr * ik + r * nk) >> 8, (mg * ik + gg * nk) >> 8, (mb * ik + b * nk) >> 8));
+    buf[i] = o; lastIn = v; lastOut = o; have = true;
+  }
 }

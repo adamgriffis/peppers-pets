@@ -1,7 +1,7 @@
 # Peppers Pets
 
 A touchscreen desk pet. The screen sits in a small desk stand, leaning back a little.
-Tap the pet to stroke it. Tap the scene to drop food. A bar along the bottom has
+Tap the pet to stroke it. Tap the scene to drop food. Tap with two fingers to play. A bar along the bottom has
 five buttons: Feed, Play, Treat, Lights and Next pet. Tap the small arrow on top of the
 bar to collapse it. Tap the tab in the bottom-right corner to bring it back.
 
@@ -155,6 +155,7 @@ The touch screen is the main control:
 | Tap | What happens |
 |---|---|
 | The pet | Stroke it. Four fast taps startle it. |
+| Anywhere, with two fingers | Play, the same as the **Play** button |
 | The scene | Drop food where you tapped |
 | The arrow on top of the toolbar | Collapse the toolbar |
 | The tab in the bottom-right corner | Bring the toolbar back |
@@ -163,6 +164,8 @@ The touch screen is the main control:
 | **Treat** on the toolbar | A surprise: a shrimp jar (Pip), a tug rope (Ash) or a paddling pool (Spike) |
 | **Lights** on the toolbar | Lights on or off. The icon is a sun when they are on and a moon when they are off. |
 | **Next pet** on the toolbar | Switch to the next pet |
+
+While the toolbar is open, the scene moves up so the bar covers only the ground.
 
 The toolbar starts open and stays open until you collapse it. Set `UI_BAR_ALWAYS` to `0` in
 `config.h` to start it collapsed and have it hide by itself after 6 seconds (`UI_HIDE_S`).
@@ -199,9 +202,11 @@ The firmware saves the pet's stats and all settings to flash every minute and af
 
 - `firmware/src/world.cpp`: stats, actions, and each pet's behaviour (`octoAI`, `wolfAI`, `dragonAI`).
 - `firmware/src/draw.cpp`: the scenes and the pets, drawn call for call as in the emulator.
+- `firmware/src/toon.cpp`: the cartoon bodies of Pip and Spike. It melts tapered shapes into one part, then draws the part with an outline, flat colour and one band of shade.
+- `firmware/src/light.cpp`: the light ripples on the reef sand and the soft shadows on the ground.
 - `firmware/src/gfx.cpp`: the drawing layer. It has the same calls as the emulator's `g` object, and it draws into a full-screen 16-bit sprite in PSRAM. The sprite goes to the panel once per frame.
 - `firmware/src/display.h`: the LovyanGFX setup for the board (pins, panel, backlight, touch).
-- `firmware/assets/*.bin`: the painted backdrops and the wolf sprite sheet, as raw RGB565. PlatformIO links them into flash.
+- `firmware/assets/*.bin`: the painted backdrops and the wolf sprite sheet, as raw RGB565. `wolf_alpha.bin` holds the wolf's soft edges (4 bits per pixel). PlatformIO links them into flash.
 
 ### Update the art
 
@@ -211,6 +216,8 @@ The emulator is the source of the art. After you change an image in `emulator/in
 pip install pillow
 python tools/extract_assets.py
 ```
+
+The wolf sheet has 4 rows (trot, sit, howl, sleep) of up to 8 square frames.
 
 This rewrites `firmware/assets/*.bin` and `firmware/src/wolf_sheet.h`.
 

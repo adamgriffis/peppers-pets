@@ -1,11 +1,13 @@
 // Simulation: stats, actions, and the three pets' behaviour.
 // Ported from step(), octoAI(), wolfAI() and dragonAI() in emulator/index.html.
 #include "world.h"
+#include "ui.h"
 #include "config.h"
 #include "gfx.h"
 #include "assets.h"
 #include "audio.h"
 #include "net.h"
+#include "ui.h"
 #include <stdarg.h>
 
 PetKind kind = OCTO;
@@ -347,7 +349,7 @@ static void stroke(float x, float y) {
     if (wolfLike()) { O.dir = sgn(x - O.x); O.tx = clampf(O.x - O.dir * 70, 50, 270); }
     else {
       float a = atan2f(O.y - y, O.x - x); if (a == 0) a = -PI / 2;
-      O.tx = clampf(O.x + cosf(a) * 110, 30, 290); O.ty = clampf(O.y + sinf(a) * 90, 40, 180);
+      O.tx = clampf(O.x + cosf(a) * 110, 30, 290); O.ty = clampf(O.y + sinf(a) * 90, 40 + uiLift(), 180);
       for (int i = 0; i < 16; i++) { Ink* p = ink.add(); if (!p) break; *p = {O.x + rnd(-8, 8), O.y + rnd(0, 16), rnd(3, 7), rnd(.25f, .6f), rnd(-.4f, .4f), rnd(-.3f, .3f), 1}; }
     }
     S->happy = clampf(S->happy - 6); say("%s %s", nm(), TXT[kind].poked);
@@ -360,9 +362,10 @@ static void stroke(float x, float y) {
 // The PET button strokes the pet from just above, like a gentle tap.
 void actPet() { float cx, cy; petCentre(cx, cy); stroke(cx, cy - 10); }
 void tapAt(float x, float y) {
+  y += uiLift();
   float cx, cy; petCentre(cx, cy);
   if (hypotf(x - cx, y - cy) < (wolfLike() ? 36 : 30)) stroke(x, y);
-  else if (y < 225) actFeed(x);
+  else if (y < 225 + uiLift()) actFeed(x);
 }
 
 // ---------- camouflage spots, found from the reef backdrop ----------
@@ -424,7 +427,7 @@ static void octoAI(float dt, float f) {
   if (O.mode == M_SLEEP) { O.tx = O.restX; O.ty = 176; if (lights && S->energy >= 95) { wake(); say("%s woke up refreshed.", nm()); } }
   else if (!lights || S->energy < 6) { sleepNow(); say("%s dozed off.", nm()); }
   else if (O.mode == M_PANIC) {  // hides at the top of the tank until every crab has gone
-    O.ty = 40; O.tx = clampf(O.x, 60, 260);
+    O.ty = 40 + uiLift(); O.tx = clampf(O.x, 60, 260);
     if (!nCrabs) { O.mode = M_IDLE; O.timer = 1; say("The crabs have gone. %s creeps back down.", nm()); }
   } else if (nCrabs > 5) {  // more than five crabs: panic, ink and flee upward
     O.mode = M_PANIC;
@@ -450,8 +453,8 @@ static void octoAI(float dt, float f) {
       O.mode = M_PLAY; O.tx = toys[ty].x; O.ty = toys[ty].y - 4;
       if (hypotf(toys[ty].x - O.x, toys[ty].y - O.y) < toys[ty].r + 16) pop(ty, {150, 240, 255});
     } else if (O.mode == M_CAMO) {
-      const CamoSpot& sp = camo[O.spot]; O.tx = sp.x; O.ty = sp.y;
-      bool near = hypotf(sp.x - O.x, sp.y - O.y) < 8;
+      const CamoSpot& sp = camo[O.spot]; O.tx = sp.x; O.ty = g.bgY(sp.y);
+      bool near = hypotf(sp.x - O.x, g.bgY(sp.y) - O.y) < 8;
       O.camoK = clampf(O.camoK + (near ? dt * .6f : 0), 0, 1); if (near) O.camoT -= dt;
       if (O.blink > 1.8f) O.blink = rnd(.5f, 1.8f);
       if (O.camoT <= 0) { O.mode = M_IDLE; O.timer = rnd(2, 4); say("%s drops the disguise and goes back to exploring.", nm()); }
@@ -459,7 +462,7 @@ static void octoAI(float dt, float f) {
       float wx = O.wallS < 0 ? 30 : 290;
       if (O.wallK > 0 || (fabsf(wx - O.x) < 8 && fabsf(O.wallY - O.y) < 12)) {
         O.wallK = clampf(O.wallK + dt * 1.2f, 0, 1); O.wallT -= dt;
-        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .8f * f * (.2f + 1.6f * max(0.f, sinf(t * 15.7f))), 60, 170);  // moves in pulls, each time a set of arms has planted O.tx = O.x; O.ty = O.y;
+        O.wallY = clampf(O.wallY + sinf(t * .35f + O.wallPh) * .8f * f * (.2f + 1.6f * max(0.f, sinf(t * 15.7f))), 60 + uiLift(), 170);  // moves in pulls, each time a set of arms has planted O.tx = O.x; O.ty = O.y;
       } else { O.tx = wx; O.ty = O.wallY; }
       if (O.wallT <= 0) { O.mode = M_IDLE; O.wallK = 0; O.timer = rnd(2, 4); say("%s lets go of the glass and swims off.", nm()); }
     } else {
@@ -472,10 +475,10 @@ static void octoAI(float dt, float f) {
       // and every so often goes to explore one of the side walls
       if (O.nextWall < 0) O.nextWall = t + rnd(8, 15);
       if (O.mode == M_IDLE && O.timer <= 0 && t >= O.nextWall && rnd(0, 1) < .5f) {
-        O.mode = M_WALL; O.wallS = rnd(0, 1) < .5f ? -1 : 1; O.wallY = rnd(70, 150); O.wallT = rnd(8, 13); O.wallK = 0; O.wallPh = rnd(0, TAU); O.nextWall = t + rnd(25, 45);
+        O.mode = M_WALL; O.wallS = rnd(0, 1) < .5f ? -1 : 1; O.wallY = rnd(70 + uiLift(), 150); O.wallT = rnd(8, 13); O.wallK = 0; O.wallPh = rnd(0, TAU); O.nextWall = t + rnd(25, 45);
         say("%s swims over to explore the side of the tank.", nm());
       }
-      if (O.mode != M_CAMO && O.mode != M_WALL) idleWander(40, 280, 55, 175);
+      if (O.mode != M_CAMO && O.mode != M_WALL) idleWander(40, 280, max(55, 46 + uiLift()), 175);
     }
   }
   // jet propulsion: thrust comes in pulses
@@ -497,7 +500,7 @@ static void octoAI(float dt, float f) {
   }
   if (O.mode == M_CAMO && O.camoK > 0) {
     O.vx = O.vy = 0; const CamoSpot& sp = camo[O.spot];
-    O.x += (sp.x - O.x) * min(1.f, .08f * f); O.y += (sp.y - O.y) * min(1.f, .08f * f);
+    O.x += (sp.x - O.x) * min(1.f, .08f * f); O.y += (g.bgY(sp.y) - O.y) * min(1.f, .08f * f);
   } else if (O.mode == M_JAR && jar.on && jar.ph == JP_INSIDE) {
     O.vx = O.vy = 0; O.x += (jar.x - O.x) * min(1.f, .1f * f); O.y += (jar.y - 12 - O.y) * min(1.f, .1f * f);
   } else if (O.mode == M_WALL && O.wallK > 0) {
@@ -505,7 +508,7 @@ static void octoAI(float dt, float f) {
   } else O.vy += sinf(t * 1.6f) * .012f * f * (O.mode == M_SLEEP ? .3f : 1);
   float dr = powf(settle ? .8f : .9f, f); O.vx *= dr; O.vy *= dr; O.x += O.vx * f; O.y += O.vy * f;
   if (settle) { float e = min(1.f, .03f * f); O.x += dx * e; O.y += dy * e; }
-  if (O.x < 30) { O.x = 30; O.vx = 0; } if (O.x > 290) { O.x = 290; O.vx = 0; } if (O.y < 38) { O.y = 38; O.vy = 0; }
+  if (O.x < 30) { O.x = 30; O.vx = 0; } if (O.x > 290) { O.x = 290; O.vx = 0; } float top = 38 + uiLift(); if (O.y < top) { O.y += (top - O.y) * min(1.f, .2f * f); O.vy = max(0.f, O.vy); }
   O.crabEat = max(0.f, O.crabEat - dt);
   float ymax = O.mode == M_JAR ? 224 : O.mode == M_POUNCE || O.crabEat > 0 || O.mode == M_CAMO ? 212 : 182;
   if (O.y > ymax) { O.y += (ymax - O.y) * min(1.f, .12f * f); O.vy = min(O.vy, 0.f); }

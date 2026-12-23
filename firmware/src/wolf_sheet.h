@@ -2,10 +2,10 @@
 #pragma once
 #include <stdint.h>
 #define WOLF_FRAME 88
-#define WOLF_FRAMES 16
-static const uint8_t WOLF_ROW0[] = {0, 1, 2, 3};
-static const uint8_t WOLF_ROW1[] = {4, 5, 6, 7};
-static const uint8_t WOLF_ROW2[] = {8, 9, 10, 11};
-static const uint8_t WOLF_ROW3[] = {12, 13, 14, 15};
+#define WOLF_FRAMES 22
+static const uint8_t WOLF_ROW0[] = {0, 1, 2, 3, 4, 5, 6, 7};
+static const uint8_t WOLF_ROW1[] = {8, 9, 10, 11, 12, 13};
+static const uint8_t WOLF_ROW2[] = {14, 15, 16, 17};
+static const uint8_t WOLF_ROW3[] = {18, 19, 20, 21};
 static const uint8_t* const WOLF_ROWS[4] = {WOLF_ROW0, WOLF_ROW1, WOLF_ROW2, WOLF_ROW3};
-static const uint8_t WOLF_ROW_LEN[4] = {4, 4, 4, 4};
+static const uint8_t WOLF_ROW_LEN[4] = {8, 6, 4, 4};
