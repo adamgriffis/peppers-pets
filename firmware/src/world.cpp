@@ -276,7 +276,7 @@ static void ropeAI() {
   Rope& R = rope; O.mode = M_TUG;
   if (R.ph == RP_WAIT) {
     O.tx = clampf(R.x - R.side * 44, 50, 270);
-    if (fabsf(O.tx - O.x) < 4 && fabsf(O.vx) < .3f) { O.dir = R.side; R.ph = RP_PULL; R.t = 10; R.base = O.x; say("%s grabs the rope in his teeth and pulls!", nm()); }
+    if (fabsf(O.tx - O.x) < 4 && fabsf(O.vx) < .3f) { O.dir = R.side; R.ph = RP_PULL; R.t = 10; R.base = O.x; say("%s grabs the rope in her teeth and pulls!", nm()); }
   }
 }
 static void updRope(float dt, float f) {

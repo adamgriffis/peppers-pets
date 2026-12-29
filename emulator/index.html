@@ -408,7 +408,7 @@ function dropRope(){
  say(`A rope drops down from above. Someone wants to play tug of war with ${nm()}!`);
 }
 function ropeAI(){const R=rope;O.mode='tug';
- if(R.ph==='wait'){O.tx=clamp(R.x-R.side*44,50,270);if(Math.abs(O.tx-O.x)<4&&Math.abs(O.vx)<.3){O.dir=R.side;R.ph='pull';R.t=10;R.base=O.x;say(`${nm()} grabs the rope in his teeth and pulls!`)}}
+ if(R.ph==='wait'){O.tx=clamp(R.x-R.side*44,50,270);if(Math.abs(O.tx-O.x)<4&&Math.abs(O.vx)<.3){O.dir=R.side;R.ph='pull';R.t=10;R.base=O.x;say(`${nm()} grabs the rope in her teeth and pulls!`)}}
 }
 function updRope(dt,f){const R=rope;if(!R)return;
  if(R.ph==='drop'){R.ey=Math.min(R.ey+2.2*f,GY-48);if(R.ey>=GY-48)R.ph='wait'}
@@ -563,7 +563,10 @@ function camoVeil(){
  if(O.mode!=='camo'||!(O.camoK>.02))return;const rv=opt.view==='holo'?'holo':'scr';if(!REEF.ok[rv])return;
  const x=O.x,y=O.y,k=O.camoK;g.n++;
  sx.save();sx.beginPath();sx.ellipse(x,y+4,36,42,0,0,TAU);sx.clip();sx.globalAlpha=.65*k;bgRows(REEF[rv],0);sx.restore();
- octoFace((a,b)=>[x+a,y+b],false,O.col);
+ const ch=O.col,hb=rgbf(ch),hd=rgbf(ch,.45);
+ for(const s of[-1,1]){const ex=x+s*8,ey=y-1;
+  if(O.bl>0){g.drawLine(ex-3,ey,ex+3,ey,hd);continue}
+  g.fillEllipse(ex,ey,3.6,3,rgb(212,168,72));g.fillRect(ex-2.25+O.lx*.8,ey-.8,4.5,1.6,rgb(12,8,8));g.drawPixel(ex-1.5,ey-1.5,rgb(250,240,210))}
 }
 function octoAI(dt,f){
  if(O.mode==='sleep'){O.tx=O.restX;O.ty=176;if(lights&&S.energy>=95){wake();say(`${nm()} woke up refreshed.`)}}
@@ -760,50 +763,6 @@ function groundShadow(cx,rx,ry,a,gy,c=[20,14,26]){
 }
 // smooth-edged ellipse at a fractional position
 g.fillEllipseS=function(x,y,rx,ry,c,a=1,rot=0){this.n++;sx.save();sx.globalAlpha=clamp(a,0,1);sx.fillStyle=this.css(c);sx.beginPath();sx.ellipse(x+.5,y+.5,rx,ry,rot,0,TAU);sx.fill();sx.restore()};
-// ---------- cartoon bodies (the tank's toon.cpp) ----------
-// Pip and Spike are cartoon shapes with one clean outline. A body part is a few tapered capsules that melt
-// into one distance field over the whole screen: below 0 is inside, above 0 is outside. dab() paints spots,
-// stripes and bellies that never spill over the edge. toonEnd() then draws the part in one pass: a dark
-// outline, the flat colour, and one band of shade on the side away from the light, all with smooth edges.
-const TD=new Float32Array(W*H).fill(99),TR=new Float32Array(W*H),TG=new Float32Array(W*H),TB=new Float32Array(W*H),TW2=2.6;
-const tn={x0:W,y0:H,x1:-1,y1:-1};
-// capsule from (ax,ay) radius ar to (bx,by) radius br, colours ca to cb, melting over k pixels
-function tcap(ax,ay,ar,bx,by,br,ca,cb=ca,k=0){
- g.n++;const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy,il=l2>.0001?1/l2:0,m=Math.max(ar,br)+TW2;
- const xa=Math.max(0,Math.floor(Math.min(ax,bx)-m)),xb=Math.min(W-1,Math.ceil(Math.max(ax,bx)+m)),ya=Math.max(0,Math.floor(Math.min(ay,by)-m)),yb=Math.min(H-1,Math.ceil(Math.max(ay,by)+m));
- if(xb<xa||yb<ya)return;tn.x0=Math.min(tn.x0,xa);tn.x1=Math.max(tn.x1,xb);tn.y0=Math.min(tn.y0,ya);tn.y1=Math.max(tn.y1,yb);
- for(let y=ya;y<=yb;y++)for(let x=xa,i=y*W+xa;x<=xb;x++,i++){
-  const px=x-ax,py=y-ay;let s=(px*dx+py*dy)*il;s=s<0?0:s>1?1:s;const ex=px-dx*s,ey=py-dy*s,r=ar+(br-ar)*s,e2=ex*ex+ey*ey;
-  if(e2>(r+TW2)*(r+TW2))continue;const d=Math.sqrt(e2)-r,d0=TD[i];let h=d<d0?1:0;
-  if(d0<90&&k>0){h=clamp(.5+.5*(d0-d)/k,0,1);TD[i]=d0+(d-d0)*h-k*h*(1-h)}else if(h)TD[i]=d;
-  if(h>0){const a=d0<90?h:1,R0=ca[0]+(cb[0]-ca[0])*s,G0=ca[1]+(cb[1]-ca[1])*s,B0=ca[2]+(cb[2]-ca[2])*s;TR[i]+=(R0-TR[i])*a;TG[i]+=(G0-TG[i])*a;TB[i]+=(B0-TB[i])*a}}
-}
-const tball=(x,y,r,c,k=0)=>tcap(x,y,r,x,y,r,c,c,k);
-// paint an ellipse onto the part being built; it stays inside the outline
-function dab(x,y,rx,ry,c,a=1,rot=0){
- g.n++;const m=Math.max(rx,ry)+1,lo=Math.min(rx,ry),ca=Math.cos(rot),sa=Math.sin(rot);
- const xa=Math.max(tn.x0,Math.floor(x-m)),xb=Math.min(tn.x1,Math.ceil(x+m)),ya=Math.max(tn.y0,Math.floor(y-m)),yb=Math.min(tn.y1,Math.ceil(y+m));
- for(let py=ya;py<=yb;py++)for(let px=xa;px<=xb;px++){const i=py*W+px;if(TD[i]>1)continue;
-  const dx=px-x,dy=py-y,u=(dx*ca+dy*sa)/rx,v=(dy*ca-dx*sa)/ry,k=clamp((1-Math.sqrt(u*u+v*v))*lo+.5,0,1)*a;if(k<=0)continue;
-  TR[i]+=(c[0]-TR[i])*k;TG[i]+=(c[1]-TG[i])*k;TB[i]+=(c[2]-TB[i])*k}
-}
-// o: ink (outline colour, or null for none), w (its width), sx, sy (how far the shade reaches in from the lower right),
-// sh (shade strength), hi (light along the upper left)
-const SHADE=[.42,.5,.36],NOTINT=[1,1,1];
-function toonEnd(o){
- g.n++;const{x0,y0,x1,y1}=tn;tn.x0=W;tn.y0=H;tn.x1=tn.y1=-1;if(x1<x0)return;
- const w=x1-x0+1,h=y1-y0+1,id=sx.getImageData(x0,y0,w,h),d=id.data,iw=o.ink?(o.w??1.3):0,ink=o.ink||NOTINT,ox=o.sx||0,oy=o.sy||0,sh=o.sh||0,hi=o.hi||0,tt=o.tint||NOTINT,dm=g.dim,hx=R(ox*.7),hy=R(oy*.7);
- for(let y=y0;y<=y1;y++)for(let x=x0,i=y*W+x0,p=(y-y0)*w*4;x<=x1;x++,i++,p+=4){
-  const e=TD[i];if(e>=iw+.5)continue;const a=clamp(iw+.5-e,0,1),f=clamp(.5-e,0,1);let s=0,l=0;
-  if(f>0){
-   if(sh>0){const q=x+ox<=x1&&y+oy<=y1?TD[i+oy*W+ox]:99;s=clamp((q+.8)*.6,0,1)*sh}
-   if(hi>0&&s<=0){const q=x-hx>=x0&&y-hy>=y0?TD[i-hy*W-hx]:99;l=clamp((q+.8)*.6,0,1)*hi}}
-  const C=[TR[i],TG[i],TB[i]];
-  for(let m=0;m<3;m++){let v=C[m]*(1-s*SHADE[m]);v+=(255-v)*l;v=(ink[m]+(v-ink[m])*(iw?f:1))*tt[m]*dm;d[p+m]+=(v-d[p+m])*(iw?a:f)}}
- sx.putImageData(id,x0,y0);
- for(let y=y0;y<=y1;y++)TD.fill(99,y*W+x0,y*W+x1+1);
-}
-const inkOf=(c,k=.72)=>mix(c,[34,12,30],k);
 // ---------- drawing: octopus ----------
 // Painted reef (Codex image generation, realistic style): a screen backdrop and a version on pure
 // black for the hologram cube. 320x240 indexed images, about 77 KB each in flash on the device.
@@ -975,6 +934,26 @@ const mantleDelay=u=>clamp((33-u)/34,0,1)*RIPPLE_HEAD;
 // shore crab: shaded carapace with lateral teeth, eyes on stalks, a big and a small claw,
 // four pairs of two-jointed walking legs in an alternating sideways gait.
 // It raises and opens its claws when it notices the octopus closing in.
+function clipU(p,ua,ub){
+ const cut=(q,inside,edge)=>{const o=[];for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],ia=inside(a[0]),ib=inside(b[0]);
+  if(ia)o.push(a);if(ia!==ib){const k=(edge-a[0])/(b[0]-a[0]);o.push([edge,a[1]+(b[1]-a[1])*k])}}return o};
+ return cut(cut(p,u=>u>=ua,ua),u=>u<=ub,ub)}
+function arm(i,back,suck){
+ const P=ARMS[i].p,cs=i<4?1:-1;if(!P.length)return;
+ const cj=j=>{let a=colAt(RIPPLE_HEAD+.15+j/NJ*(RIPPLE_TIP-RIPPLE_HEAD-.15));if(back)a=mix(a,[30,10,10],.3);return mix(a,mix(a,[214,150,120],.35),j/NJ)};
+ // smooth taper: one quad per segment with shared joint normals, thick at the base and fine at the tip
+ const rad=j=>.55+3.75*Math.pow(1-j/NJ,1.15),nrm=P.map((_,j)=>{const a=P[Math.max(0,j-1)],b=P[Math.min(NJ,j+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]});
+ g.fillCircle(P[0].x,P[0].y,rad(0),rgbf(cj(0)));
+ for(let j=1;j<=NJ;j++){const r0=rad(j-1),r1=rad(j),a=P[j-1],b=P[j],[n0x,n0y]=nrm[j-1],[n1x,n1y]=nrm[j];
+  g.fillPolygon([[a.x+n0x*r0,a.y+n0y*r0],[b.x+n1x*r1,b.y+n1y*r1],[b.x-n1x*r1,b.y-n1y*r1],[a.x-n0x*r0,a.y-n0y*r0]],rgbf(cj(j)))}
+ // two rows of pale suckers along the underside
+ if(suck)for(let j=2;j<12;j+=2){const a=P[j],b=P[j-1],dx=(a.x-b.x)/SL,dy=(a.y-b.y)/SL,r=rad(j),ox=-dy*cs*r*.75,oy=dx*cs*r*.75;
+  if(j<8)g.fillCircle(a.x+ox,a.y+oy,1,suck);else g.drawPixel(a.x+ox,a.y+oy,suck);
+  if(j<10)g.drawPixel(a.x+ox*.2+dx*1.5,a.y+oy*.2+dy*1.5,suck)}
+}
+// shore crab: shaded carapace with lateral teeth, eyes on stalks, a big and a small claw,
+// four pairs of two-jointed walking legs in an alternating sideways gait.
+// It raises and opens its claws when it notices the octopus closing in.
 const CARA=[[-12,0],[-11,-4],[-7,-7],[0,-8],[7,-7],[11,-4],[12,0],[9,3],[0,4.5],[-9,3]];
 function drawCrab(c){
  const x=c.x,y=c.y;
@@ -1008,63 +987,54 @@ function drawCrab(c){
  for(const s of[-1,1]){const ey=y-10-df*2;g.drawLine(x+s*2.5,y-7,x+s*3.5,ey,legC);g.fillCircle(x+s*3.5,ey,1.6,tip);g.drawPixel(x+s*3.5-.5,ey-1,rgb(230,230,220))}
 }
 
-const MANT=[[-2,0,9.4],[6,0,12],[13,0,15.4],[19,.8,15.8],[23,1.8,13.6]]; // centre line and radius along the mantle: a round, soft sac
-const SPOTS=[[21,7,3.8,3.2],[10,-8,2.8,2.4],[27,-3,2.5,2.1],[13,3,1.8,1.6],[9,9,2.1,1.7],[29,5,1.8,1.5],[17,-1,1.3,1.2]]; // u along the mantle, v across it, radii
+// mottle blotches and papillae in mantle coordinates (u along the mantle, v across it)
+const MOT=Array.from({length:22},(_,n)=>({u:4+((n*37)%28),v:(((n*53)%21)-10)*.9,r:1.2+((n*29)%10)/5,l:n%3===0}));
+const PAP=Array.from({length:12},(_,n)=>({u:6+((n*41)%24),v:(((n*67)%17)-8)*.9}));
+const MANTLE=[[-1,-9],[7,-11.5],[16,-12.5],[25,-10.5],[31,-5],[33,1],[30,7],[22,11.5],[12,12],[4,10.5],[-1,8]];
 function drawOcto(){
  const c=O.col,sl=octoBedded(),x=O.x,y=O.y,m=O.mot==null?.6:O.mot;
  // offsets from the body centre, turned with the body (O.rot: 0 mantle up, +-PI mantle down)
  const rc=Math.cos(O.rot||0),rs=Math.sin(O.rot||0),qx=1-.42*(O.qz||0),qy=1-.18*(O.qz||0),RP=(dx,dy)=>[x+(dx*rc-dy*rs)*qx,y+(dx*rs+dy*rc)*qy];
+ const base=rgbf(c),shade=rgbf(c,.66),deep=rgbf(c,.45),lite=rgbf(mix(c,[236,206,180],.4));
+ const blD=rgbf(c,1-.4*m),blL=rgbf(mix(c,[236,206,180],.45*m)),suck=rgbf(mix(c,[240,214,196],.45));
  // the mantle leads when swimming and sags back over the arms at rest
  const hid=O.mode==='camo'?(O.camoK||0):0,still=-Math.PI/2+(O.rot||0)+.25*(1-hid)*Math.sin(t*.5)-O.lean*.3+(O.mode==='camo'&&O.spot?(O.camoK||0)*1.15*(O.spot.x>160?1:-1):0); // flattens against the rock when hiding
  // tilt toward the swim direction, but never more than about 40 degrees off the head's axis
  let df=((O.hd+Math.PI)-still+Math.PI*3)%TAU-Math.PI;df=clamp(df,-.7,.7);O.ma=(O.ma||0)+(df*(O.sw||0)-(O.ma||0))*.15;const ax=still+O.ma;
  const breathe=1+.06*(1-hid*.85)*Math.sin(t*(sl?1.2:2.6)),jet=1-.18*Math.max(0,Math.sin(O.pulse))*(O.sw||0);
- const[hx,hy]=RP(0,-4),bend=clamp(O.ma*.35+.12*Math.sin(t*.7)*(1-hid),-.4,.4);
- // the mantle bends a little toward its tip, so it trails like a soft sac
- const M=(u,v)=>{const an=ax+bend*Math.max(0,u)/33,uu=u*(1+(1-jet)*.5),vv=v*breathe*jet,ca=Math.cos(an),sa=Math.sin(an);return[hx+(ca*uu-sa*vv)*qx,hy+(sa*uu+ca*vv)*qy]};
- const ch=colAt(RIPPLE_HEAD),ink=inkOf(ch),sq=Math.min(1,qx+.12);
- const rad=j=>.7+4.5*Math.pow(1-j/NJ,1.15);
- const drawArm=(i,back)=>{const P=ARMS[i].p,cs=i<4?1:-1;if(!P.length)return;
-  const cj=j=>{const a=colAt(RIPPLE_HEAD+.15+j/NJ*(RIPPLE_TIP-RIPPLE_HEAD-.15));return back?mix(a,[60,20,60],.32):a};
-  let c0=cj(0);for(let j=1;j<=NJ;j++){const c1=cj(j);tcap(P[j-1].x,P[j-1].y,rad(j-1),P[j].x,P[j].y,rad(j),c0,c1);c0=c1}
-  // one row of round, pale suckers along the underside
-  if(!back)for(let j=2;j<12;j+=1.6){const k=j|0,f=j-k,a=P[k],b=P[k+1],r=rad(j),dx=(b.x-a.x)/SL,dy=(b.y-a.y)/SL;
-   dab(a.x+(b.x-a.x)*f+dy*cs*r*.55,a.y+(b.y-a.y)*f-dx*cs*r*.55,r*.36+.15,r*.36+.15,mix(cj(j),[255,232,214],.68))}
-  toonEnd({ink,w:1.2,sx:1,sy:2,sh:back?0:.55})};
- for(const i of[1,3,5,7])drawArm(i,1);
- // the web: skin stretched between neighbouring arms near their bases
- {const wc=colAt(RIPPLE_HEAD+.1).map((v,i)=>v*[.72,.66,.76][i]),o=RP(0,7);for(let i=0;i<8;i++){const p=ARMS[i].p;if(p.length)tcap(o[0],o[1],6*sq,p[3].x,p[3].y,3,wc,wc,5)}toonEnd({ink,w:1.2})}
- for(const i of[0,2,4,6])drawArm(i,0);
- // mantle and head in one piece. Each band of the mantle takes the colour of a moment ago, so a colour change
- // starts at the tip and sweeps to the head
- for(let b=MANT.length-1;b>0;b--){const[u0,v0,r0]=MANT[b-1],[u1,v1,r1]=MANT[b],p=M(u0,v0),q=M(u1,v1),s=breathe*jet*sq;tcap(p[0],p[1],r0*s,q[0],q[1],r1*s,colAt(mantleDelay(u0)),colAt(mantleDelay(u1)),3)}
- {const a=RP(-4,1),b=RP(4,1);tcap(a[0],a[1],9.6*sq,b[0],b[1],9.6*sq,ch,ch,5)}
- for(const s of[-1,1]){const a=RP(s*7.6,-2);tball(a[0],a[1],6.6*sq,ch,3)} // eye bumps
- // a few clean spots, and one soft gloss on the lit side
- for(const[u,v,r1,r2]of SPOTS){const p=M(u,v),k=colAt(mantleDelay(u));dab(p[0],p[1],r1*sq,r2*sq,k.map((q,i)=>q*[.74,.6,.7][i]),clamp(.35+m*.65,0,1),ax)}
- if(O.mode==='stalk'||O.mode==='pounce'){const u=(t*40)%40-4,dp=c.map(v=>v*.45);for(const v of[-9,-3,3,9]){const p=M(u,v);if(u>0&&u<33)dab(p[0],p[1],3.2,2.6,dp)}}
- {const p=M(16,0);dab(p[0]-6.4*sq,p[1]-7*sq,3.4*sq,1.9*sq,[255,250,240],.62*(1-hid),-.7);dab(p[0]-10.4*sq,p[1]-2*sq,1.1*sq,1.3*sq,[255,250,240],.5*(1-hid),-.3)}
- for(const s of[-1,1]){const p=RP(s*10.4,5.2);dab(p[0],p[1],2.9*sq,1.8*sq,[255,112,122],.5*(1-hid))} // cheeks
- toonEnd({ink,w:1.4,sx:3,sy:5,sh:.62,hi:0});
- octoFace(RP,sl,ch,sq);
-}
-// big round eyes that look where he looks, eyelids for his moods, and a small mouth
-function octoFace(RP,sl,ch,q=1){
- const sc=O.mode==='startled'||O.mode==='panic',hungry=S.full<25&&!sl,joy=O.joy>0&&!sc,ink=mix(ch,[24,8,24],.82),lid=ch.map(v=>v*.86),cream=[255,250,238];
- for(const s of[-1,1]){const[ex,ey]=RP(s*7.4,-2.4),r=(sc?5.7:5.1)*q;
-  if(sl||O.bl>0||joy){ // shut: a curved line, turned up when he is happy
-   const u=joy&&!sl?-1:1;for(let k=-3;k<3;k++)tcap(ex+k*1.3*q,ey+u*(1.7-k*k*.19),.75,ex+(k+1)*1.3*q,ey+u*(1.7-(k+1)*(k+1)*.19),.75,ink);toonEnd({});continue}
-  tball(ex,ey,r,cream);
-  const px=ex+clamp(O.lx,-1,1)*1.3*q-s*.5,py=ey+clamp(O.ly,-1,1)*1.1*q+.3,pr=(sc?2.5:3.7)*q;
-  if(!sc)dab(px,py,pr+.75,pr+.75,[226,150,44]);dab(px,py,pr,pr,[30,14,26]);
-  dab(px-1.35*q,py-1.45*q,1.35*q,1.35*q,[255,255,255]);dab(px+1.3*q,py+1.4*q,.7*q,.7*q,[255,255,255],.85);
-  if(hungry||O.mode==='stalk')dab(ex,ey-r*1.05,r*1.5,r*.85,lid,1,O.mode==='stalk'?s*.32:-s*.25);
-  toonEnd({ink,w:1.1});
+ const[hx,hy]=RP(0,-3),ca=Math.cos(ax),sa=Math.sin(ax);
+ const M=(u,v)=>{const uu=u*(1+(1-jet)*.5),vv=v*breathe*jet;return[hx+(ca*uu-sa*vv)*qx,hy+(sa*uu+ca*vv)*qy]};
+ for(const i of[1,3,5,7])arm(i,1,0);
+ const ch=colAt(RIPPLE_HEAD),hb=rgbf(ch),hs=rgbf(ch,.66),hd=rgbf(ch,.45),hl=rgbf(mix(ch,[236,206,180],.4));
+ // web between the arm bases
+ const web=ARMS.map(A=>A.p[4]).filter(Boolean).map(p=>[p.x,p.y]).concat([RP(-9,4),RP(9,4)]),wc=RP(0,9);web.sort((a,b)=>Math.atan2(a[1]-wc[1],a[0]-wc[0])-Math.atan2(b[1]-wc[1],b[0]-wc[0]));
+ if(web.length===10)g.fillPolygon(web,rgbf(colAt(RIPPLE_HEAD+.1),.66));
+ // mantle: shaded sac with mottling and papillae
+  // in bands along its length, each in the colour of a moment ago, so a colour change starts
+  // at the mantle tip and sweeps toward the head
+  const mo=spl(MANTLE),mi=spl(MANTLE.map(([u,v])=>[u*.94+1,v*.82-1.4])),NB=7,U0=-2,U1=34;
+  for(let pass=0;pass<2;pass++)for(let b=0;b<NB;b++){
+   const ua=U0+(U1-U0)*b/NB,ub=U0+(U1-U0)*(b+1)/NB+.6,band=clipU(pass?mi:mo,ua,ub);if(band.length<3)continue;
+   const cb=colAt(mantleDelay((ua+ub)/2));g.fillPolygon(band.map(([u,v])=>M(u,v)),pass?rgbf(cb):rgbf(cb,.66))}
+ for(const b of MOT){const[px,py]=M(b.u,b.v),cb=colAt(mantleDelay(b.u));g.fillCircle(px,py,b.r,b.l?rgbf(mix(cb,[236,206,180],.45*m)):rgbf(cb,1-.4*m))}
+ if(O.mode==='stalk'||O.mode==='pounce'){const u=(t*40)%40-4;for(const v of[-8,-3,2,7]){const[px,py]=M(u,v);g.fillCircle(px,py,2.5,deep)}}
+ for(const p of PAP){const[px,py]=M(p.u,p.v);g.drawPixel(px,py,lite);g.drawPixel(px,py+1,deep)}
+ {const[px,py]=M(18,-6);g.fillEllipse(px,py,2,1,lite)}
+ // head with raised eye bumps and the siphon
+ {const[a1,a2]=RP(0,3),[b1,b2]=RP(0,2);g.fillEllipse(a1,a2,11*qx,8*qy,hs);g.fillEllipse(b1,b2,10*qx,6.5*qy,hb)}
+ const sd=O.lx>=0?1:-1;{const[a1,a2]=RP(sd*11,6),[b1,b2]=RP(sd*12,6);g.fillEllipse(a1,a2,3,2,hd);g.fillEllipse(b1,b2,1.5,1,hs)}
+ const sc=O.mode==='startled'||O.mode==='panic',hungry=S.full<25&&!sl;
+ for(const s of[-1,1]){const[ex,ey]=RP(s*8,-1);
+  g.fillEllipse(ex,ey-1,5.5*qx,5*qy,hb);g.fillEllipse(ex,ey-3,4*qx,2,hl);
+  if(sl||O.bl>0){g.drawLine(ex-3,ey,ex+3,ey,hd);continue}
+  g.fillEllipse(ex,ey,sc?4.2:3.6,sc?3.6:3,rgb(212,168,72));
+  const pw=sc?2:4.5,ph2=sc?1:1.6;g.fillRect(ex-pw/2+O.lx*.8,ey-ph2/2,pw,ph2,rgb(12,8,8));
+  g.drawPixel(ex-1.5,ey-1.5,rgb(250,240,210));
+  if(hungry)g.fillRect(ex-4,ey-4,9,2,hb);
  }
- const m=(a,b)=>RP(a,b),r=.6;
- if(sc){const p=m(0,5);tcap(p[0],p[1],1.5,p[0],p[1]+.8,1.5,[120,30,50]);toonEnd({ink,w:.8})}
- else{const f=hungry?-1:1;for(let k=-2;k<2;k++){const a=m(k*1.25,5+f*(1-k*k*.32)),b=m((k+1)*1.25,5+f*(1-(k+1)*(k+1)*.32));tcap(a[0],a[1],r,b[0],b[1],r,ink)}toonEnd({})}
+ for(const i of[0,2,4,6])arm(i,0,suck);
 }
+
 // ---------- drawing: grey wolf ----------
 // The wolf is a few smooth silhouettes (Catmull-Rom outlines and tapered limb strokes),
 // filled with fillPolygon and given a shared 1px outline so the parts read as one animal.
@@ -1452,92 +1422,81 @@ function drawFly(b){
  g.fillEllipse(b.x-1,b.y-(w?3:1.5),2,1.2,rgb(190,214,232));g.fillEllipse(b.x+1,b.y-(w?2.5:1),2,1.2,rgb(170,196,220));
  g.fillEllipse(b.x,b.y,2,1.4,rgb(80,84,96));g.drawPixel(b.x+2,b.y-1,rgb(210,70,56));
 }
+const DTOR=[[-17,-6.5],[-10,-13],[0,-15],[10,-14.5],[18,-13],[22,-9],[19,-3],[9,-1.5],[0,-1.2],[-10,-2],[-18,-3]];
+const DUP=[[-3,-5.5],[3,-7],[10,-6.6],[15,-4.6],[19,-1.6],[19.6,.4],[10,1],[2,1.5],[-3,1.5]];
+const DJAW=[[-3,1.5],[2,1.5],[10,1],[18.5,.8],[16,2.6],[8,3.6],[1,4],[-3,3]];
 function drawDragon(){
  const d=O.dir,sl=dragonBedded(),st=O.mode==='startled',holo=opt.view==='holo';
  const gy0=groundY(O.x),bask=O.mode==='bask'&&opt.dec&&Math.abs(O.x-236)<16;
- // local frame: x forward, y down, origin on the ground under the middle of the body.
+ const a=clamp(Math.atan2(groundY(O.x+d*16)-groundY(O.x-d*16),32),-.55,.55),c=Math.cos(a),s=Math.sin(a),oy=gy0-O.jy;
+ // local frame: x forward, y down, origin on the ground under the middle of the body; tilts with the slope
  // each point sits on the (smoothed) ground under it, so the body and tail bend over the rock
- const DS=1.3,gs=x=>(groundY(x-11)+groundY(x-5)+groundY(x)+groundY(x+5)+groundY(x+11))/5,P=(x,y)=>{const X=O.x+d*x*DS,an=clamp(Math.atan2(gs(X+d*5)-gs(X-d*5),10),-1,1);return[X-d*Math.sin(an)*y*DS,gs(X)-O.jy+Math.cos(an)*y*DS]};
+ const DS=1.3,gs=x=>(groundY(x-6)+groundY(x)+groundY(x+6))/3,P=(x,y)=>{const X=O.x+d*x*DS,an=clamp(Math.atan2(gs(X+d*5)-gs(X-d*5),10),-1,1);return[X-d*Math.sin(an)*y*DS,gs(X)-O.jy+Math.cos(an)*y*DS]};
  const mv=O.jy>0?0:Math.min(1,Math.abs(O.vx)/.9),ph=O.walk;
- let Lf=1,Lb=1;if(sl){Lf=.62;Lb=.6}else if(st){Lf=.8;Lb=.76}else if(bask){Lf=1.35;Lb=1.05}
- const Lx=x=>Lb+(Lf-Lb)*clamp((x+17)/39,0,1),sway=Math.abs(Math.sin(ph))*mv*.8,breathe=1+.035*Math.sin(t*(sl?1.3:2.2));
- const bob=O.mode==='bob'?Math.abs(Math.sin(O.timer*11))*3.5:0,LP=(x,y)=>P(x,y*Lx(x)-sway);
- // body colour: brown when cold, golden tan when warm
- const B=mix(mix([190,140,88],[246,184,88],O.ht),[176,150,124],sl?.25:0),pat=mix(B,[142,66,40],.62),cream=mix(B,[255,240,204],.78),spk=mix(B,[255,226,160],.62);
- const beard=mix(mix(B,[150,92,62],.5),[44,38,46],O.bk),ink=mix(B,[52,20,20],.8),tint=mix([1,1,1],[.56,.58,.86],holo?0:dk),E=(o)=>toonEnd({ink,tint,...o});
- if(!holo)groundShadow(O.x-d*6,56,7,.8*(1-Math.min(1,O.jy/50)*.6),gs,mix([64,24,20],[10,8,34],dk)); // lies along the ground and the rock
- const S=DS,seg=(a,ra,b,rb,ca,cb,k)=>tcap(a[0],a[1],ra*S,b[0],b[1],rb*S,ca,cb,k),spike=(a,b,r,c=spk)=>tcap(a[0],a[1],r,b[0],b[1],.35,c),spot=(p,rx,ry,c,a=1,rot=0)=>dab(p[0],p[1],rx*S,ry*S,c,a,rot);
+ let Lf=1,Lb=1;if(sl){Lf=.55;Lb=.5}else if(st){Lf=.72;Lb=.68}else if(bask){Lf=1.5;Lb=1.05}
+ const Lx=x=>Lb+(Lf-Lb)*clamp((x+17)/39,0,1),sway=Math.abs(Math.sin(ph))*mv*.8;
+ const bob=O.mode==='bob'?Math.abs(Math.sin(O.timer*11))*3.5:0;
+ const LP=(x,y)=>P(x,y*Lx(x)-sway);
+ const base=mix([138,102,70],[224,162,92],O.ht),B=mix(sl?mix(base,[160,140,118],.35):base,[40,40,60],dk*.55);
+ const C=rgbf(B),far=rgbf(B,.62),oc=rgbf(B,.3),pat=rgbf(mix(B,[64,42,28],.5)),lite=rgbf(mix(B,[244,226,186],.45));
+ const belly=rgbf(mix(B,[236,214,172],.55)),beard=rgbf(mix(mix(B,[70,58,48],.3),[18,16,16],O.bk)),spk=rgbf(mix(B,[246,230,190],.3));
+ if(!holo)groundShadow(O.x-d*16,52,7,.8*(1-Math.min(1,O.jy/50)*.6),x=>(groundY(x-11)+groundY(x-5)+groundY(x)+groundY(x+5)+groundY(x+11))/5,mix([64,24,20],[10,8,34],dk)); // a soft shadow along the ground and over the rock
  const leg=(front,phz,isFar)=>{
-  const lift=Math.max(0,-Math.cos(phz))*3*mv,str=Math.sin(phz)*6*mv,o=isFar?3:0;let A,K,F;
-  if(front){const x0=12+o;A=[x0,-6*Lx(x0)-sway];
-   if(sl){K=[x0-1,-2.6];F=[x0+4,-1.4]}
-   else if(bask){F=[x0+3,-1.4];K=[x0-.5,A[1]*.52]}
-   else if(O.mode==='wave'&&!isFar){const w=t*4;F=[x0+13+Math.cos(w)*2.5,-6+Math.sin(w)*2.5];K=[x0+7,-3.4]}
-   else{F=[x0+3.5+str,-lift-1.4];K=[(A[0]+F[0])/2-2.4,(A[1]+F[1])/2]}
-  }else{const x0=-11+o;A=[x0,-6*Lx(x0)-sway];
-   if(sl){K=[x0+3,-3];F=[x0+6,-1.4]}
-   else{F=[x0+1+str,-lift-1.4];K=[x0+4.5,(A[1]+F[1])/2-.4]}}
-  const c=isFar?B.map((v,i)=>v*[.7,.64,.7][i]):B,a=P(...A),e=P(...K),f=P(...F),toe=P(F[0]+3,F[1]+.2);
-  // a chubby leg with a round, mitten-like foot
-  seg(a,front?3.9:5.2,e,front?3:3.7,c,c,2);seg(e,front?3:3.7,f,2.3,c,c,2);seg(f,2.2,toe,2,c,c,1.5);
-  if(!isFar){spot(P(A[0]-.5,A[1]-.4),1.7,1.2,pat,.8);if(!front)spot(P(A[0]+2.4,A[1]+1.8),1,.8,pat,.8)}
-  E({w:1.2,sx:1,sy:2,sh:isFar?0:.4});
-  if(!isFar){for(const u of[2.6,4.3]){const q=P(F[0]+u,F[1]+.3),r=P(F[0]+u+.3,F[1]+1.7);tcap(q[0],q[1],.45,r[0],r[1],.45,ink)}toonEnd({tint})}
+  const lift=Math.max(0,-Math.cos(phz))*3*mv,str=Math.sin(phz)*6*mv,o=isFar?-2.5:0;let pts,ws,toe;
+  if(front){const x0=13+o,S0=[x0,-6*Lx(x0)-sway];let E,F;
+   if(sl){E=[x0-3,-1.2];F=[x0-9,-.3]}
+   else if(bask){F=[x0+3,0];E=[x0+.5,S0[1]*.5]}
+   else if(O.mode==='wave'&&!isFar){const w=t*4;F=[x0+7+Math.cos(w)*2.5,-9+Math.sin(w)*2.5];E=[x0+5,-3]}
+   else{F=[x0+4+str,-lift];E=[(S0[0]+F[0])/2-3,(S0[1]+F[1])/2-.5]}
+   pts=[S0,E,F,[F[0]+3.5,F[1]]];ws=[8.4,5.8,3.8,2];toe=[[F[0]+5.5,F[1]+.2],[F[0]+4.5,F[1]+1.2],[F[0]-2,F[1]+.6]];
+  }else{const x0=-11+o,H0=[x0,-6.5*Lx(x0)-sway];let K,F;
+   if(sl){K=[x0-1,-1.6];F=[x0-8,-.3]}
+   else{F=[x0-1+str,-lift];K=[x0+5,(H0[1]+F[1])/2-1.5]}
+   pts=[H0,K,F,[F[0]+4.5,F[1]]];ws=[12,7.2,4,2.3];toe=[[F[0]+7,F[1]+.2],[F[0]+6,F[1]+1.3],[F[0]-3,F[1]+.6]];
+  }
+  return{pts:stroke(pts.map(q=>P(...q)),ws),toe:toe.map(q=>P(...q)),F:P(...pts[2])};
  };
- leg(1,ph+Math.PI,1);leg(0,ph,1);
- // tail: a smooth curve that lies on the ground; it curls under the water in the paddling pool
+ const toes=(L,col)=>{for(const q of L.toe)g.drawLine(L.F[0],L.F[1],q[0],q[1],col)};
+ const LF=leg(1,ph+Math.PI,1),LH=leg(0,ph,1),NF=leg(1,ph,0),NH=leg(0,ph+Math.PI,0);
+ group([{pts:LF.pts,c:far},{pts:LH.pts,c:far}],oc);toes(LF,oc);toes(LH,oc);
  const tw=Math.sin(t*1.1)*1.6*(sl?.25:1)+(st?-3:0);
+ // in the paddling pool he curls his tail round under the water, so none of it pokes out past the rim
  O.tc=(O.tc||0)+((pool&&(pool.ph==='splash'||(pool.ph==='hop'&&Math.abs(O.x-pool.x)<30))?1:0)-(O.tc||0))*.12;
- const TN=10,tail=[];for(let j=0;j<=TN;j++){const u=j/TN,r=6.6*Math.pow(1-u,1.1)+.9,x0=-13-40*u,y0=-(7*Lb+sway)*Math.pow(1-u,1.7)-r*.6*u-.4-(tw+2)*u*u*u,a=u*Math.PI*1.25,xc=-15-15*Math.sin(a),yc=-6.5*(1-u)*(1-u)-1.2;tail.push([...P(x0+(xc-x0)*O.tc,y0+(yc-y0)*O.tc),r])}
- // torso, deepest at the belly; it swells a little with each breath
- const TB=[[-14,-7,6.8],[-6,-8.2,8.4],[3,-8.6,8.8],[11,-8.6,7.6],[18,-9.2,5.8]],sq=x=>Math.min(1.06,.6+.4*Lx(x));
- const topR=x=>{for(let i=0;i<TB.length-1;i++)if(x<=TB[i+1][0]){const k=(x-TB[i][0])/(TB[i+1][0]-TB[i][0]);return TB[i][1]+(TB[i+1][1]-TB[i][1])*k-(TB[i][2]+(TB[i+1][2]-TB[i][2])*k)*breathe*sq(x)/Math.max(.5,Lx(x))}return-14};
- // back spikes first, so they stand behind the body: big over the shoulders, small down the tail
- for(let i=0;i<7;i++){const x=15.5-i*4.9,y=topR(x),h=(4.6-Math.abs(i-2)*.35)/Lx(x);spike(LP(x+.6,y+1.4),LP(x-1.8,y-h),3.1)}
- for(let j=1;j<7;j++){const a=tail[j],b=tail[j+1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,s=dx*d<0?1:-1,nx=dy/l*d*s,ny=-dx/l*d*s,r=a[2]*S,w=ny<0?1:-1;spike([a[0]+nx*w*r*.7,a[1]+ny*w*r*.7],[a[0]+nx*w*(r+3.4-j*.3)+dx/l*1.8,a[1]+ny*w*(r+3.4-j*.3)+dy/l*1.8],2.1-j*.12)}
- E({w:1.1});
- for(let j=TN;j>0;j--)seg(tail[j],tail[j][2],tail[j-1],tail[j-1][2],B,B,0);
- for(let i=0;i<TB.length-1;i++){const a=TB[i],b=TB[i+1];seg(LP(a[0],a[1]),a[2]*breathe*sq(a[0]),LP(b[0],b[1]),b[2]*breathe*sq(b[0]),B,B,3)}
- let ha=-.04;if(sl)ha=.12;else if(st)ha=-.2;else if(bask)ha=-.26;else if(O.aim!=null&&(O.mode==='play'||O.tongue>0))ha=O.aim;else if(O.mode==='hunt')ha=.06;
+ const TC=[[-15,-6.5],[-23,-4.5],[-29,-2.6],[-30,-.9],[-24,-.6],[-17,-1.4]]; // a loop that stays behind the pool's front wall
+ const TP=[[-15,-6.5*Lb-sway],[-24,-4.8*Lb],[-33,-3.3],[-42,-2.3],[-51,-1.7],[-59,-2.4-tw]].map((q,j)=>P(q[0]+(TC[j][0]-q[0])*O.tc,q[1]+(TC[j][1]-q[1])*O.tc)),TW=[13,10,7.4,5,3,1.5];
+ let ha=-.04;if(sl)ha=.14;else if(st)ha=-.2;else if(bask)ha=-.3;else if(O.aim!=null&&(O.mode==='play'||O.tongue>0))ha=O.aim;else if(O.mode==='hunt')ha=.06;
  if(!sl)ha+=Math.sin(t*.9)*.03;
- const hb=[20+(O.tongue>0?3:0),-11.4*Lf-sway-bob-(sl?-.2:0)],hc=Math.cos(ha),hs=Math.sin(ha),HS=1.2;
+ const hb=[19+(O.tongue>0?3:0),-10*Lf-sway-bob],hc=Math.cos(ha),hs=Math.sin(ha);
  // the head stays rigid, tilted with the ground under the neck
  const HX=O.x+d*hb[0]*DS,anH=clamp(Math.atan2(gs(HX+d*5)-gs(HX-d*5),10),-1,1),A0=P(hb[0],hb[1]),cH=Math.cos(anH),sH=Math.sin(anH);
- const Hd=(x0,y0)=>{const x=x0*HS,y=y0*HS,xr=x*hc-y*hs,yr=x*hs+y*hc;return[A0[0]+d*(xr*cH-yr*sH)*DS,A0[1]+(xr*sH+yr*cH)*DS]};
- const ja=O.gape*.42,jc=Math.cos(ja),js=Math.sin(ja),Jw=(x,y)=>{const u=x-2,v=y-1.5;return Hd(2+u*jc-v*js,1.5+u*js+v*jc)},p=O.bd;
- seg(LP(15,-9),6,Hd(-1,-.6),5.4,B,B,3);
- // cream belly, clean saddle spots and tail bands
- for(let i=0;i<9;i++){const x=-16+i*4;spot(LP(x,-2.6-(i>6?1.6:0)),3.6,2.5,cream)}
- for(const[x,k]of[[-11,.8],[-3,1],[5.5,1],[13,.8]]){spot(LP(x,topR(x)+3.8),2.9*k,2.2*k,pat)}
- for(let j=2;j<TN;j+=2){const a=tail[j],b=tail[j+1],an=Math.atan2(b[1]-a[1],b[0]-a[0]);dab(a[0],a[1],1.6*S,a[2]*S*1.2,pat,1,an)}
- E({w:1.4,sx:2*1,sy:4,sh:.42,hi:.16});
- const wave=O.mode==='wave';leg(0,ph+Math.PI,0);if(!wave)leg(1,ph,0);
- // the beard: a round pouch with a neat row of spines, which swells and turns black
- const bsp=mix(spk,[96,88,98],O.bk);
- for(let i=0;i<4;i++){const u=-3.6+i*3.3,y=6.2+3.4*p-Math.max(0,i-2)*.8;spike(Jw(u+.8,y-1.8),Jw(u-1.2,y+2.2+1.8*p),2.7,bsp)}
- E({w:1});
- seg(Jw(-2.2,3.2+1.6*p),4.4+1.7*p,Jw(6.5,3+1.4*p),3.1+1.6*p,beard,beard,2);E({w:1.2,sx:1,sy:2,sh:.4});
- // spines behind the cheek, then the open mouth, the lower jaw and a big round head
- for(const[x,y,x2,y2]of[[-2.6,-5.6,-5.8,-8.8],[-4.4,-2.8,-8.4,-4.4],[-4.4,.4,-8.2,.6]])spike(Hd(x,y),Hd(x2,y2),2.1);
- E({w:1});
- const jawC=mix(B,cream,.6);
- if(O.gape>.15){seg(Jw(0,1.4),2.8,Jw(12.4,1.3),2.2,jawC,jawC,1);E({w:1.2,sx:1,sy:1,sh:.3});seg(Hd(3,.9),1.3,Jw(11.6,.5),1,[214,84,92],[240,130,130],0);toonEnd({tint})}
- seg(Hd(-.6,-2.6),5.7,Hd(5.6,-2.9),5.5,B,B,3);seg(Hd(5.6,-2.4),4.6,Hd(13,-1.2),3.1,B,B,3);if(O.gape<=.15)seg(Hd(0,.6),3.4,Hd(11.6,.8),2.8,jawC,jawC,1.5); // closed: the lower jaw is part of the head
- {const a=Hd(7.2,-5.2);tball(a[0],a[1],4.6*S*.9,B,2)} // eye bump
- spot(Hd(-1.6,-6),2.2,1.5,pat);spot(Hd(-3.4,-2.6),1.3,1,pat,.8);{const a=Hd(2.4,.2);dab(a[0],a[1],2.2*S,1.4*S,[255,120,96],.55)} // cheek
- E({w:1.4,sx:1,sy:3,sh:.34,hi:.14});
- if(wave)leg(1,ph,0); // the waving arm passes in front of his beard
- // face: big eye, nostril and a smile
- const[ex,ey]=Hd(7,-4.7),r=4.7;
- const line=(pts,w)=>{for(let i=1;i<pts.length;i++)tcap(pts[i-1][0],pts[i-1][1],w,pts[i][0],pts[i][1],w,ink);toonEnd({tint})};
- if(sl||O.bl>0||(O.joy>0&&!st)){const u=O.joy>0&&!sl?-1:1;line([-3,-2,-1,0,1,2,3].map(k=>[ex+k*1.15,ey+u*(1.5-k*k*.17)]),.8)}
- else{tball(ex,ey,r,[255,250,236]);const px=ex+d*.9,py=ey+.2;dab(px,py,3.9,3.9,[222,136,40]);dab(px+d*.2,py,st?1.7:2.9,st?1.9:3.1,[28,14,14]);dab(px-1.1,py-1.5,1.25,1.25,[255,255,255]);dab(px+1.3,py+1.5,.65,.65,[255,255,255],.85);
-  if(bask&&!st)dab(ex,ey-r*1.05,r*1.6,r*.95,B.map(v=>v*.9));
-  toonEnd({ink,tint,w:1.1})}
- {const n=Hd(14.4,-2.4);tball(n[0],n[1],.8,ink);toonEnd({tint})}
- if(O.gape<=.15)line([[15.6,.3],[12,1.1],[8,1.4],[4.4,1],[2,-.5]].map(q=>Hd(...q)),.65);
- if(O.tongue>0&&O.tg){const k=Math.sin(Math.PI*clamp(1-O.tongue/.24,0,1)),m=Hd(15.4,.8),x2=m[0]+(O.tg[0]-m[0])*k,y2=m[1]+(O.tg[1]-m[1])*k,tc=[240,112,122];
-  tcap(m[0],m[1],1.6,x2,y2,1.3,tc);tball(x2,y2,2.1,tc);toonEnd({ink,tint,w:.9})}
+ const Hd=(x,y)=>{const xr=x*hc-y*hs,yr=x*hs+y*hc;return[A0[0]+d*(xr*cH-yr*sH)*DS,A0[1]+(xr*sH+yr*cH)*DS]};
+ const ja=O.gape*.42,jc=Math.cos(ja),js=Math.sin(ja),Jw=(x,y)=>{const u=x-2,v=y-1.5;return Hd(2+u*jc-v*js,1.5+u*js+v*jc)};
+ const p=O.bd,BRD=[[-5,2.5],[2,3.8],[9,3.6],[12,4.6+3*p],[8,7+6*p],[2,8.2+7*p],[-3,6.8+5*p],[-6,4.2]];
+ const neck=[LP(14,-13),Hd(-3,-5.5),Hd(-3,3),LP(18,-3)];
+ group([{pts:stroke(TP,TW),c:C},{pts:spl(DTOR).map(q=>LP(...q)),c:C},{pts:neck,c:C},{pts:BRD.map(q=>Jw(...q)),c:beard},{pts:DJAW.map(q=>Jw(...q)),c:C},{pts:DUP.map(q=>Hd(...q)),c:C}],oc);
+ if(O.gape>.15)g.fillPolygon([Hd(2,1.5),Hd(19.4,.6),Jw(18.5,.8),Jw(2,1.5)],rgb(236,198,84));
+ // pale belly edge, dark back blotches with pale centres, banded tail
+ g.fillPolygon([[-15,-5],[0,-4.6],[15,-5],[20,-3.6],[9,-2],[0,-1.6],[-10,-2.4],[-17,-3.2]].map(q=>LP(...q)),belly);
+ const top=x=>x<0?-15+.02*x*x:-15+.006*x*x;
+ for(const x of[-12,-5,2,9,14]){const[bx,by]=LP(x,top(x)+3.2);g.fillEllipse(bx,by,4,2,pat);g.drawPixel(bx,by,lite)}
+ for(let i=1;i<5;i++){const q=TP[i];g.fillEllipse(q[0],q[1],Math.max(1,TW[i]*.35),Math.max(1,TW[i]*.22),pat)}
+ // spiny scales: a dorsal row and the lateral fringe along the flank
+ const tri=(A,Bq,T2,col)=>g.fillTriangle(A[0],A[1],Bq[0],Bq[1],T2[0],T2[1],col);
+ for(let x=-14;x<=16;x+=4){const y=top(x)+.6;tri(LP(x-1.4,y),LP(x+1.4,y),LP(x-1.2,y-2.2),spk)}
+ for(let x=-14;x<=16;x+=3.4)tri(LP(x-1.3,-4.8),LP(x+1.3,-4.8),LP(x-1.6,-2.2),spk);
+ group([{pts:NH.pts,c:C},{pts:NF.pts,c:C}],oc);toes(NH,oc);toes(NF,oc);
+ // head: spines behind the jaw and on the beard, ear, eye with brow ridge, nostril, mouth
+ for(const[x,y,x2,y2]of[[-2,-5.2,-5,-8.6],[1,-6.4,-1.5,-9.6],[-3,0,-6.5,-.6],[-3,-2.6,-6.5,-4]])tri(Hd(x-1,y),Hd(x+1.2,y+.4),Hd(x2,y2),spk);
+ const bsp=O.bk>.5?rgb(44,40,38):spk;
+ for(let i=3;i<6;i++)for(const u of[.25,.75]){const x=BRD[i][0]+(BRD[i+1][0]-BRD[i][0])*u,y=BRD[i][1]+(BRD[i+1][1]-BRD[i][1])*u;tri(Jw(x-1.2,y-.4),Jw(x+1.2,y-.4),Jw(x-.6,y+2.2+1.6*p),bsp)}
+ const e2=Hd(-.5,-1);g.fillEllipse(e2[0],e2[1],1.6,1.8,oc);
+ const[ex,ey]=Hd(10,-3.4),b1=Hd(7,-5.6),b2=Hd(13.5,-4.8);g.drawLine(b1[0],b1[1],b2[0],b2[1],pat);
+ if(sl||O.bl>0||(O.joy>0&&!st))g.drawLine(ex-2,ey,ex+2,ey+.5,oc);
+ else{g.fillCircle(ex,ey,3,rgb(60,38,24));g.fillCircle(ex,ey,2,rgb(214,150,60));g.fillCircle(ex+d*.5,ey,1,rgb(10,8,6));g.drawPixel(ex-d,ey-1,rgb(255,250,230))}
+ const n=Hd(17,-2.2);g.drawPixel(n[0],n[1],oc);
+ if(O.gape<=.15){const m1=Hd(19.4,.5),m2=Hd(2,1.4),m3=Hd(0,.4);g.drawLine(m1[0],m1[1],m2[0],m2[1],oc);g.drawLine(m2[0],m2[1],m3[0],m3[1],oc)}
+ if(O.tongue>0&&O.tg){const k=Math.sin(Math.PI*clamp(1-O.tongue/.24,0,1)),m=Hd(19,1),x2=m[0]+(O.tg[0]-m[0])*k,y2=m[1]+(O.tg[1]-m[1])*k;
+  g.fillPolygon(stroke([m,[x2,y2]],[3.2,2.6]),rgb(206,86,92));g.fillCircle(x2,y2,1.6,rgb(226,110,110))}
 }
 
 function drawHud(){
