@@ -1,7 +1,8 @@
 #include "light.h"
 
 static float SINT[1024];  // sine table: the light ripples need thousands of sines a frame
-static inline float fsin(float a) { return SINT[((int)floorf(a * (1024 / TAU))) & 1023]; }
+// adding a whole number of turns keeps the index positive, so a plain int conversion floors it (floorf is slow here)
+static inline float fsin(float a) { return SINT[((int)(a * (1024 / TAU) + 1048576.f)) & 1023]; }
 static inline uint16_t sw(uint16_t v) { return (uint16_t)((v << 8) | (v >> 8)); }
 
 void lightInit() { for (int i = 0; i < 1024; i++) SINT[i] = sinf(i * TAU / 1024); }

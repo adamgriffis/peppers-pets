@@ -20,6 +20,15 @@ static Preferences prefs;
 static LGFX* lcd = nullptr;
 static LGFX_Sprite* frame = nullptr;
 static bool mirror = DEFAULT_MIRROR, invertPanel = LCD_INVERT_DEFAULT;
+// Some boards have the touch panel turned half a turn against the screen (a tap at the bottom left reads as the
+// top right). Saved per board; toggle with the serial command F.
+static bool touchFlip = false;
+// Touch calibration, per board: screen = cal[0] * x + cal[1] across, cal[2] * y + cal[3] down. Serial command K
+// starts it: tap the cross at the top left, then the one at the bottom right.
+static float cal[4] = {1, 0, 1, 0};
+static int calStep = 0;  // 0 off, 1 waiting for the top-left cross, 2 for the bottom-right one
+static float calP[2][2];
+static const int CAL_T[2][2] = {{24, 24}, {SCR_W - 24, SCR_H - 24}};
 static uint32_t lastSave = 0;
 static uint32_t savedAt = 0;  // UTC time of the last save, to work out how long the tank was off
 static int bootReason = 0, bootRtcReason = 0;
@@ -40,6 +49,8 @@ static void save() {
   prefs.putUChar("pet", kind);
   prefs.putBool("mirror", mirror);
   prefs.putBool("invert", invertPanel);
+  prefs.putBool("tflip", touchFlip);
+  prefs.putBytes("tcal", cal, sizeof cal);
   prefs.putBool("holo", holo);
   prefs.putBool("hud", hudOn);
   prefs.putBool("caption", captionOn);
@@ -58,6 +69,8 @@ static void load() {
     kind = (PetKind)min<uint8_t>(2, prefs.getUChar("pet", DEFAULT_PET));
     mirror = prefs.getBool("mirror", DEFAULT_MIRROR);
     invertPanel = prefs.getBool("invert", LCD_INVERT_DEFAULT);
+    touchFlip = prefs.getBool("tflip", false);
+    if (prefs.getBytesLength("tcal") == sizeof cal) prefs.getBytes("tcal", cal, sizeof cal);
     holo = prefs.getBool("holo", DEFAULT_HOLO);
     hudOn = prefs.getBool("hud", DEFAULT_HUD);
     captionOn = prefs.getBool("caption", DEFAULT_CAPTION);
@@ -146,7 +159,7 @@ static void help() {
                    "  s pet time 1x/10x/60x, r reset pet, a sound on/off, b test crunch,\n"
                    "  w test howl, + / - volume, R last reset reason, T clock and weather,\n"
                    "  x test weather (steps through each kind, then back to live), A test alarm (again to stop),\n"
-                   "  W forget WiFi, ? this help"));
+                   "  W forget WiFi, F turn the touch half a turn,\n  K calibrate the touch (tap the two crosses), ? this help"));
 }
 static void pollSerial() {
   while (Serial.available()) {
@@ -174,6 +187,8 @@ static void pollSerial() {
       case 'R': Serial.printf("Last reset reason %d (rtc %d), quick flag %d\n", bootReason, bootRtcReason, quickFlag); break;
       case 'x': weatherCycleTest(); Serial.printf("Weather: %s%s\n", WX_NAMES[weatherNow()], weatherTest() < 0 ? " (live)" : " (test)"); break;
       case 'W': netForget(); break;
+      case 'K': calStep = 1; Serial.println("Touch calibration: tap the cross at the top left"); break;
+      case 'F': touchFlip = !touchFlip; Serial.printf("Touch flip %s\n", touchFlip ? "on" : "off"); save(); break;
       case 'A': if (ringing) stopAlarm(true); else startAlarm(); break;
       case 'T': {
         struct tm lt; if (netClock(lt)) Serial.printf("%02d:%02d, ", lt.tm_hour, lt.tm_min); else Serial.print("Clock not set, ");
@@ -291,11 +306,29 @@ void loop() {
   static uint32_t touchSince = 0, lastTap = 0; static bool decided = false; static int32_t fx = 0, fy = 0;
   lgfx::touch_point_t tp[2];
   int n = lcd->getTouch(tp, 2);
+  for (int i = 0; i < n; i++) {
+    if (touchFlip) { tp[i].x = SCR_W - 1 - tp[i].x; tp[i].y = SCR_H - 1 - tp[i].y; }
+    if (!calStep) { tp[i].x = constrain((int)lroundf(cal[0] * tp[i].x + cal[1]), 0, SCR_W - 1); tp[i].y = constrain((int)lroundf(cal[2] * tp[i].y + cal[3]), 0, SCR_H - 1); }
+  }
   bool touch = n > 0;
   uint32_t ms = millis();
   if (touch && !touching) { touchSince = ms; decided = false; fx = tp[0].x; fy = tp[0].y; }
   auto oneTap = [&] {
     Serial.printf("Tap at %d,%d\n", (int)fx, (int)fy);
+    if (calStep) {  // calibrating: this tap is on a cross
+      calP[calStep - 1][0] = fx; calP[calStep - 1][1] = fy;
+      if (calStep == 1) { calStep = 2; Serial.println("Now the cross at the bottom right"); }
+      else {
+        calStep = 0;
+        float dx = calP[1][0] - calP[0][0], dy = calP[1][1] - calP[0][1];
+        if (dx > 60 && dy > 40) {
+          cal[0] = (CAL_T[1][0] - CAL_T[0][0]) / dx; cal[1] = CAL_T[0][0] - cal[0] * calP[0][0];
+          cal[2] = (CAL_T[1][1] - CAL_T[0][1]) / dy; cal[3] = CAL_T[0][1] - cal[2] * calP[0][1];
+          save(); Serial.printf("Touch calibrated: x %.3f %+.1f, y %.3f %+.1f\n", cal[0], cal[1], cal[2], cal[3]);
+        } else Serial.println("Those taps did not look right; calibration not changed (send K to try again)");
+      }
+      decided = true; lastTap = ms; return;
+    }
     if (ringing) stopAlarm(true);       // any tap stops the alarm, and does nothing else
     else if (!uiTap(fx, fy)) tapAt(fx, fy);
     decided = true; lastTap = ms;
@@ -321,6 +354,12 @@ void loop() {
   uiStep(min(el, .1f));
   uint32_t t1 = micros();
   draw();
+  if (calStep) {  // the calibration cross on top of everything
+    int cx = CAL_T[calStep - 1][0], cy = CAL_T[calStep - 1][1];
+    frame->fillCircle(cx, cy, 9, TFT_RED); frame->drawFastHLine(cx - 16, cy, 33, TFT_WHITE); frame->drawFastVLine(cx, cy - 16, 33, TFT_WHITE);
+    frame->setFont(&fonts::Font2); frame->setTextDatum(lgfx::middle_center); frame->setTextColor(TFT_WHITE, TFT_BLACK);
+    frame->drawString("Tap the centre of the cross", SCR_W / 2, SCR_H / 2);
+  }
   uint32_t t2 = micros();
   if (sendBuf) {
     xSemaphoreTake(pushDone, portMAX_DELAY);  // wait for the previous frame to finish sending

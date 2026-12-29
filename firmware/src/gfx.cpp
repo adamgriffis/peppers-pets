@@ -4,7 +4,10 @@
 
 Gfx g;
 
-static inline int R(float v) { return (int)floorf(v + 0.5f); }
+// floor and ceil without the library calls (slow on this chip); exact for anything on or near the screen
+static inline int ifloor(float v) { int i = (int)v; return v < i ? i - 1 : i; }
+static inline int iceil(float v) { int i = (int)v; return v > i ? i + 1 : i; }
+static inline int R(float v) { return ifloor(v + 0.5f); }
 static inline uint16_t sw(uint16_t v) { return (uint16_t)((v << 8) | (v >> 8)); }
 
 static inline uint16_t scale565(uint16_t c, float k) {
@@ -58,30 +61,42 @@ void Gfx::fillPolygon(const Poly& p, uint16_t c) {
     y0 = min(y0, vy[i]); y1 = max(y1, vy[i]);
   }
   y0 = max(y0, 0); y1 = min(y1, SCR_H - 1);
-  uint16_t col = C(c);
+  uint16_t col = C(c), sc = sw(col); uint16_t* buf = (uint16_t*)s->getBuffer();
   static float xs[Poly::CAP]; static int ws[Poly::CAP];
+  // The edges, sorted by their top row. Each row only looks at the edges that span it (the active list),
+  // instead of testing every edge on every row; the crossings are worked out exactly as before.
+  static uint8_t ord[Poly::CAP], act[Poly::CAP];  // an edge is named by its first vertex j; it runs to j + 1
+  auto nx = [&](int j) { return j + 1 < p.n ? j + 1 : 0; };
+  auto lo = [&](int j) { return min(vy[j], vy[nx(j)]); };
+  int ne = 0;
+  for (int j = 0; j < p.n; j++) {
+    if (vy[j] == vy[nx(j)]) continue;
+    int k = ne++, l = lo(j); while (k > 0 && lo(ord[k - 1]) > l) { ord[k] = ord[k - 1]; k--; } ord[k] = j;
+  }
+  int next = 0, na = 0;
   for (int y = y0; y <= y1; y++) {
-    int m = 0;
-    for (int i = 0, j = p.n - 1; i < p.n; j = i++) {
-      int ya = vy[j], yb = vy[i];
-      if (ya == yb) continue;
+    while (next < ne && lo(ord[next]) <= y) act[na++] = ord[next++];
+    int m = 0, keep = 0;
+    for (int q = 0; q < na; q++) {
+      int j = act[q], i = nx(j), ya = vy[j], yb = vy[i];
+      if (y >= max(ya, yb)) continue;  // finished: drop it (pixel centres sit on integer rows here)
+      act[keep++] = j;
       int dir = yb > ya ? 1 : -1;
-      int lo = min(ya, yb), hi = max(ya, yb);
-      if (y < lo || y >= hi) continue;  // pixel centres sit on integer rows here
       float x = vx[j] + (float)(y - ya) * (vx[i] - vx[j]) / (float)(yb - ya);
       // insertion sort by x
       int k = m++;
       while (k > 0 && xs[k - 1] > x) { xs[k] = xs[k - 1]; ws[k] = ws[k - 1]; k--; }
       xs[k] = x; ws[k] = dir;
     }
+    na = keep;
     int wind = 0;
     for (int k = 0; k + 1 < m; k++) {
       wind += ws[k];
       if (wind != 0) {
-        int xa = (int)ceilf(xs[k]), xb = (int)ceilf(xs[k + 1]) - 1;
+        int xa = iceil(xs[k]), xb = iceil(xs[k + 1]) - 1;
         if (xa < 0) xa = 0;
         if (xb > SCR_W - 1) xb = SCR_W - 1;
-        if (xb >= xa) s->drawFastHLine(xa, y, xb - xa + 1, col);
+        if (xb >= xa) { uint16_t* d = buf + y * SCR_W + xa; for (int x = xa; x <= xb; x++) *d++ = sc; }  // straight into the buffer: much faster than drawFastHLine for many short runs
       }
     }
   }
@@ -96,7 +111,12 @@ void Gfx::fillRectA(float x, float y, float w, float h, uint16_t c, float a) {
   int xa = max(0, R(x)), xb = min(SCR_W, R(x) + R(w)), ya = max(0, R(y)), yb = min(SCR_H, R(y) + R(h));
   for (int py = ya; py < yb; py++) {
     uint16_t* d = buf + py * SCR_W + xa;
-    for (int px = xa; px < xb; px++, d++) *d = sw(blend565(sw(*d), col, a));
+    uint16_t lastIn = 0, lastOut = 0; bool have = false;  // flat runs are common, so remember the last pixel
+    for (int px = xa; px < xb; px++, d++) {
+      uint16_t v = *d;
+      if (!have || v != lastIn) { lastIn = v; lastOut = sw(blend565(sw(v), col, a)); have = true; }
+      *d = lastOut;
+    }
   }
 }
 
@@ -121,7 +141,8 @@ void Gfx::fillCircleA(float x, float y, float r, uint16_t c, float a) {
 void Gfx::shiftUp() {
   if (lift <= 0) return;
   uint16_t* buf = (uint16_t*)s->getBuffer();
-  memmove(buf, buf + lift * SCR_W, (SCR_H - lift) * SCR_W * 2);
+  // row by row: each copy is between two different rows, so memcpy is safe, and it is far faster than one big memmove here
+  for (int y = 0; y < SCR_H - lift; y++) memcpy(buf + y * SCR_W, buf + (y + lift) * SCR_W, SCR_W * 2);
 }
 
 void Gfx::pushBG(const uint16_t* img, int iw, float x, float a) {
