@@ -931,9 +931,6 @@ function colAt(d){const h=O.hist;if(!h||!h.length)return O.col;for(let n=h.lengt
 // down the arms, reaching the arm tips at RIPPLE_TIP s
 const RIPPLE_HEAD=.45,RIPPLE_TIP=1.5;
 const mantleDelay=u=>clamp((33-u)/34,0,1)*RIPPLE_HEAD;
-// shore crab: shaded carapace with lateral teeth, eyes on stalks, a big and a small claw,
-// four pairs of two-jointed walking legs in an alternating sideways gait.
-// It raises and opens its claws when it notices the octopus closing in.
 function clipU(p,ua,ub){
  const cut=(q,inside,edge)=>{const o=[];for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],ia=inside(a[0]),ib=inside(b[0]);
   if(ia)o.push(a);if(ia!==ib){const k=(edge-a[0])/(b[0]-a[0]);o.push([edge,a[1]+(b[1]-a[1])*k])}}return o};
